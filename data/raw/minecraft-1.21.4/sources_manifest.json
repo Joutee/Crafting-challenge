@@ -1,0 +1,40 @@
+{
+  "minecraftVersion": "1.21.4",
+  "files": {
+    "items_catalog.json": {
+      "url": "https://raw.githubusercontent.com/PrismarineJS/minecraft-data/9b995542ab4a17837dee785439954e43d031b33e/data/pc/1.21.4/items.json",
+      "minecraftVersion": "1.21.4",
+      "downloadedAt": "2026-11-17T16:39:50.184852+00:00",
+      "sha256": "f88fb4279715c23e86ff103a09e20a4b15d6b8aa52559bb4d7364258a9d8225d",
+      "sizeBytes": 171037
+    },
+    "mcmeta.zip": {
+      "url": "https://codeload.github.com/misode/mcmeta/zip/refs/tags/1.21.4-data-json",
+      "minecraftVersion": "1.21.4",
+      "downloadedAt": "2026-11-17T16:39:51.219639+00:00",
+      "sha256": "dcc546f28d45c1f1672ad5fb3a74edee703d5d90178bf3c4e6feaa194717f879",
+      "sizeBytes": 2812748
+    },
+    "registries.json": {
+      "url": "https://raw.githubusercontent.com/misode/mcmeta/1.21.4-summary/registries/data.json",
+      "minecraftVersion": "1.21.4",
+      "downloadedAt": "2026-11-17T16:39:51.620671+00:00",
+      "sha256": "4403442a3fe17d37d60815480b463016cc2a9817b5cfd5afb6965c202294e236",
+      "sizeBytes": 796522
+    },
+    "items_icons.zip": {
+      "url": "https://mc.nerothe.com/img/1.21.4/items.zip",
+      "minecraftVersion": "1.21.4",
+      "downloadedAt": "2026-11-17T16:39:51.953513+00:00",
+      "sha256": "2b8cb0388a8ad52930e2403c4af29eccee203545820e5cbc8e898555f0b05855",
+      "sizeBytes": 1823472
+    },
+    "icon_ids.json": {
+      "url": "https://mc.nerothe.com/json/ids_1.21.4.json",
+      "minecraftVersion": "1.21.4",
+      "downloadedAt": "2026-11-17T16:39:52.033084+00:00",
+      "sha256": "48059c3b204ddc357f6b5678ebb1a46d33e6b4fc5f03f8942324beeca58e5df7",
+      "sizeBytes": 38784
+    }
+  }
+}

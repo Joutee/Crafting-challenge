@@ -1,0 +1,323 @@
+{
+  "minecraftVersion": "1.21.4",
+  "success": true,
+  "stage": "validate",
+  "counts": {
+    "items.csv": 1385,
+    "recipes.csv": 932,
+    "ingredient_groups.csv": 230,
+    "recipe_item_inputs.csv": 1360,
+    "recipe_group_inputs.csv": 146,
+    "recipe_outputs.csv": 932,
+    "group_members.csv": 2343,
+    "skipped_recipes.csv": 438,
+    "registryItems": 1385,
+    "sourceRecipes": 1370,
+    "shapedRecipes": 655,
+    "shapelessRecipes": 277,
+    "tagGroups": 173,
+    "alternativeGroups": 57,
+    "tagMemberships": 1602,
+    "alternativeMemberships": 741,
+    "suspiciousStewComponentRecipes": 16,
+    "icons": 1385
+  },
+  "expectedCounts": {
+    "items.csv": 1385,
+    "recipes.csv": 932,
+    "ingredient_groups.csv": 230,
+    "recipe_item_inputs.csv": 1360,
+    "recipe_group_inputs.csv": 146,
+    "recipe_outputs.csv": 932,
+    "group_members.csv": 2343,
+    "skipped_recipes.csv": 438
+  },
+  "checks": [
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: items.csv",
+      "success": true,
+      "details": {
+        "rows": 1385,
+        "header": [
+          "id",
+          "name",
+          "stackSize",
+          "iconPath",
+          "minecraftVersion"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: items.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: recipes.csv",
+      "success": true,
+      "details": {
+        "rows": 932,
+        "header": [
+          "id",
+          "type",
+          "category",
+          "recipeGroup",
+          "minecraftVersion",
+          "sourcePath",
+          "sourceJson"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: recipes.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: ingredient_groups.csv",
+      "success": true,
+      "details": {
+        "rows": 230,
+        "header": [
+          "id",
+          "kind",
+          "sourceTag",
+          "memberCount"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: ingredient_groups.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: recipe_item_inputs.csv",
+      "success": true,
+      "details": {
+        "rows": 1360,
+        "header": [
+          "recipeId",
+          "itemId",
+          "quantity"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: recipe_item_inputs.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: recipe_group_inputs.csv",
+      "success": true,
+      "details": {
+        "rows": 146,
+        "header": [
+          "recipeId",
+          "groupId",
+          "quantity"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: recipe_group_inputs.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: recipe_outputs.csv",
+      "success": true,
+      "details": {
+        "rows": 932,
+        "header": [
+          "recipeId",
+          "itemId",
+          "quantity",
+          "componentsJson"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: recipe_outputs.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: group_members.csv",
+      "success": true,
+      "details": {
+        "rows": 2343,
+        "header": [
+          "groupId",
+          "itemId"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: group_members.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "CSV roundtrip, schema, uniqueness, sorting: skipped_recipes.csv",
+      "success": true,
+      "details": {
+        "rows": 438,
+        "header": [
+          "id",
+          "sourcePath",
+          "type",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "Expected count: skipped_recipes.csv",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "Raw download provenance (URLs, version, SHA-256, size)",
+      "success": true,
+      "details": {
+        "minecraftVersion": "1.21.4",
+        "files": {
+          "items_catalog.json": {
+            "url": "https://raw.githubusercontent.com/PrismarineJS/minecraft-data/9b995542ab4a17837dee785439954e43d031b33e/data/pc/1.21.4/items.json",
+            "minecraftVersion": "1.21.4",
+            "downloadedAt": "2026-11-17T16:39:50.184852+00:00",
+            "sha256": "f88fb4279715c23e86ff103a09e20a4b15d6b8aa52559bb4d7364258a9d8225d",
+            "sizeBytes": 171037
+          },
+          "mcmeta.zip": {
+            "url": "https://codeload.github.com/misode/mcmeta/zip/refs/tags/1.21.4-data-json",
+            "minecraftVersion": "1.21.4",
+            "downloadedAt": "2026-11-17T16:39:51.219639+00:00",
+            "sha256": "dcc546f28d45c1f1672ad5fb3a74edee703d5d90178bf3c4e6feaa194717f879",
+            "sizeBytes": 2812748
+          },
+          "registries.json": {
+            "url": "https://raw.githubusercontent.com/misode/mcmeta/1.21.4-summary/registries/data.json",
+            "minecraftVersion": "1.21.4",
+            "downloadedAt": "2026-11-17T16:39:51.620671+00:00",
+            "sha256": "4403442a3fe17d37d60815480b463016cc2a9817b5cfd5afb6965c202294e236",
+            "sizeBytes": 796522
+          },
+          "items_icons.zip": {
+            "url": "https://mc.nerothe.com/img/1.21.4/items.zip",
+            "minecraftVersion": "1.21.4",
+            "downloadedAt": "2026-11-17T16:39:51.953513+00:00",
+            "sha256": "2b8cb0388a8ad52930e2403c4af29eccee203545820e5cbc8e898555f0b05855",
+            "sizeBytes": 1823472
+          },
+          "icon_ids.json": {
+            "url": "https://mc.nerothe.com/json/ids_1.21.4.json",
+            "minecraftVersion": "1.21.4",
+            "downloadedAt": "2026-11-17T16:39:52.033084+00:00",
+            "sha256": "48059c3b204ddc357f6b5678ebb1a46d33e6b4fc5f03f8942324beeca58e5df7",
+            "sizeBytes": 38784
+          }
+        }
+      }
+    },
+    {
+      "name": "Extracted sources equal original ZIP bytes",
+      "success": true,
+      "details": null
+    },
+    {
+      "name": "Graph endpoints, quantities and group memberCount",
+      "success": true,
+      "details": {
+        "relationshipEndpoints": "labels and IDs verified",
+        "quantities": "positive integers"
+      }
+    },
+    {
+      "name": "Independent source comparison (catalog, tags, recipes, JSON, components)",
+      "success": true,
+      "details": {
+        "catalogRegistryEqual": true,
+        "tagsFullyResolved": true,
+        "allSupportedRecipesPreserved": true,
+        "allInputsAndComponentsEqualSource": true,
+        "sourceRecipes": 1370,
+        "shapedRecipes": 655,
+        "shapelessRecipes": 277,
+        "tagGroups": 173,
+        "alternativeGroups": 57,
+        "tagMemberships": 1602,
+        "alternativeMemberships": 741
+      }
+    },
+    {
+      "name": "Semantic examples: shield, stick, oak_planks, torch",
+      "success": true,
+      "details": [
+        "minecraft:shield",
+        "minecraft:stick",
+        "minecraft:oak_planks",
+        "minecraft:torch"
+      ]
+    },
+    {
+      "name": "Every icon: catalog mapping, readable PNG, dimensions, alpha, source bytes",
+      "success": true,
+      "details": {
+        "pngFiles": 1385,
+        "size": [
+          64,
+          64
+        ],
+        "fullyTransparent": [
+          "minecraft:air"
+        ]
+      }
+    }
+  ],
+  "errors": [],
+  "suspiciousStewRecipes": [
+    "minecraft:suspicious_stew_from_allium",
+    "minecraft:suspicious_stew_from_azure_bluet",
+    "minecraft:suspicious_stew_from_blue_orchid",
+    "minecraft:suspicious_stew_from_closed_eyeblossom",
+    "minecraft:suspicious_stew_from_cornflower",
+    "minecraft:suspicious_stew_from_dandelion",
+    "minecraft:suspicious_stew_from_lily_of_the_valley",
+    "minecraft:suspicious_stew_from_open_eyeblossom",
+    "minecraft:suspicious_stew_from_orange_tulip",
+    "minecraft:suspicious_stew_from_oxeye_daisy",
+    "minecraft:suspicious_stew_from_pink_tulip",
+    "minecraft:suspicious_stew_from_poppy",
+    "minecraft:suspicious_stew_from_red_tulip",
+    "minecraft:suspicious_stew_from_torchflower",
+    "minecraft:suspicious_stew_from_white_tulip",
+    "minecraft:suspicious_stew_from_wither_rose"
+  ],
+  "skippedTypes": {
+    "minecraft:blasting": 24,
+    "minecraft:campfire_cooking": 9,
+    "minecraft:crafting_decorated_pot": 1,
+    "minecraft:crafting_special_armordye": 1,
+    "minecraft:crafting_special_bannerduplicate": 1,
+    "minecraft:crafting_special_bookcloning": 1,
+    "minecraft:crafting_special_firework_rocket": 1,
+    "minecraft:crafting_special_firework_star": 1,
+    "minecraft:crafting_special_firework_star_fade": 1,
+    "minecraft:crafting_special_mapcloning": 1,
+    "minecraft:crafting_special_mapextending": 1,
+    "minecraft:crafting_special_repairitem": 1,
+    "minecraft:crafting_special_shielddecoration": 1,
+    "minecraft:crafting_special_tippedarrow": 1,
+    "minecraft:crafting_transmute": 32,
+    "minecraft:smelting": 71,
+    "minecraft:smithing_transform": 9,
+    "minecraft:smithing_trim": 18,
+    "minecraft:smoking": 9,
+    "minecraft:stonecutting": 254
+  },
+  "transparentIcons": [
+    "minecraft:air"
+  ]
+}
