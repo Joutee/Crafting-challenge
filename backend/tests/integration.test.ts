@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 
 const api = process.env.MVP_API_URL ?? 'http://127.0.0.1:18353';
-const challengeId = 'daily-seed-001';
+let challengeId: string;
 const id = (name: string) => `minecraft:${name}`;
 const invalid = { valid: false, recipeId: null, result: null };
+
+before(async () => {
+  const response = await fetch(`${api}/api/challenges`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: ['oak_planks', 'stick', 'iron_ingot', 'string', 'coal', 'cobblestone', 'redstone'].map(id) }),
+  });
+  assert.equal(response.status, 201);
+  challengeId = (await response.json()).id;
+});
 
 async function check(grid: unknown[], challenge = challengeId) {
   return fetch(`${api}/api/crafting/check`, {
@@ -25,20 +34,21 @@ test('health API verifies Neo4j and supports the local frontend origin', async (
   assert.deepEqual(await response.json(), { status: 'ok', neo4j: 'ok' });
 });
 
-test('daily API returns the seven seeded offers in order and 65 unique results', async () => {
+test('daily API returns seven ordered offers and unique results for the current UTC date', async () => {
+  const date = new Date().toISOString().slice(0, 10);
   const response = await fetch(`${api}/api/challenges/daily`);
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
   const daily = await response.json();
-  assert.equal(daily.id, challengeId);
+  assert.equal(daily.id, `daily-${date}`);
   assert.equal(daily.title, 'Daily Crafting Challenge');
-  assert.equal(daily.date, '2026-11-28');
-  assert.deepEqual(daily.items.map((item: { id: string }) => item.id),
-    ['oak_planks', 'stick', 'iron_ingot', 'string', 'coal', 'cobblestone', 'redstone'].map(id));
-  assert.equal(daily.totalResults, 65);
+  assert.equal(daily.date, date);
+  assert.equal(new Set(daily.items.map((item: { id: string }) => item.id)).size, 7);
+  assert.deepEqual(daily.items.map((item: { slot: number }) => item.slot), [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(daily.maxDiscoverable, daily.totalResults);
   const hintIds = daily.hints.map((hint: { id: string }) => hint.id);
   assert.equal(hintIds.length, daily.totalResults);
   assert.equal(new Set(hintIds).size, daily.totalResults);
-  assert.ok(hintIds.includes(id('iron_pickaxe')));
   for (const hint of daily.hints) assert.equal(hint.iconPath, `/icons/${hint.id.replace(':', '_')}.png`);
   for (const item of daily.items) {
     assert.ok(item.name.length > 0);

@@ -1,0 +1,13 @@
+.env
+.env.*
+*.dump
+/backend/
+/data/
+/data_transformation_scripts/
+/deploy/
+/items/
+/mcmeta-1.21.4-data-json/
+/scripts/
+/frontend/tests/
+/frontend/test-results/
+/frontend/playwright-report/

@@ -84,6 +84,10 @@ export function compileRecipe(graph: GraphRecipe, tags: ReadonlyMap<string, stri
   return { id, result, size, ...layout };
 }
 
+export function recipeIngredients(recipe: Recipe): readonly Accepts[] {
+  return 'ingredients' in recipe ? recipe.ingredients : recipe.pattern.flatMap(group => group.filter(slot => slot !== null));
+}
+
 function matchesShapeless(ingredients: Accepts[], items: string[]): boolean {
   // Each grid slot can fulfill exactly one requirement, even if groups overlap.
   const choices = ingredients.map(ingredient => items.flatMap((id, slot) =>
@@ -119,8 +123,10 @@ export function matchesGrid(recipe: Recipe, grid: Grid): boolean {
 export function craftableResultIds(recipes: Recipe[], offeredIds: ReadonlySet<string>): Set<string> {
   const results = new Set<string>();
   for (const recipe of recipes) {
-    const ingredients = 'ingredients' in recipe ? recipe.ingredients : recipe.pattern.flat();
-    if (ingredients.every(group => group === null || [...group].some(id => offeredIds.has(id)))) {
+    if (recipeIngredients(recipe).every(group => {
+      for (const id of group) if (offeredIds.has(id)) return true;
+      return false;
+    })) {
       results.add(recipe.result.id);
     }
   }

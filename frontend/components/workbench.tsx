@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react';
-import type { DailyChallenge, Result } from '../lib/api';
+import { Toast } from './toast';
+
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import type { Challenge, Result } from '../lib/api';
 import { ItemIcon } from './item-icon';
 import { emptyGrid, useCrafting } from './use-crafting';
 
@@ -22,34 +24,40 @@ function slotAt(x: number, y: number): number | undefined {
   if (slot) return Number(slot.dataset.gridSlot);
 }
 
-export function Workbench({ challenge, onDiscover }: {
-  challenge: DailyChallenge;
-  onDiscover: (result: Result) => boolean;
+export function Workbench({ challenge, onDiscover, children }: {
+  challenge: Challenge;
+  onDiscover: (result: Result) => 'duplicate' | 'new' | 'daily-complete';
+  children?: ReactNode;
 }) {
   const [grid, setGrid] = useState(emptyGrid);
   const [autoCraft, setAutoCraft] = useState(false);
-  const [confirmation, setConfirmation] = useState('');
+  const [confirmation, setConfirmation] = useState<{ title: string; message: string; iconPath: string }>();
   const [selection, setSelection] = useState<Selection>();
   const heldItem = useRef<HeldItem | null>(null);
   const suppressClick = useRef(false);
   const [preview, setPreview] = useState<{ id: string; x: number; y: number; slot?: number }>();
   const { result, error, pending, retry } = useCrafting(challenge.id, grid);
   const hasItems = grid.some(Boolean);
-  const outputName = result?.name ?? (pending ? 'Ověřuji…' : error ? 'Ověření selhalo' : hasItems ? 'Bez receptu' : 'Výsledek');
+  const outputName = result?.name ?? (pending ? 'Checking…' : error ? 'Check failed' : hasItems ? 'No recipe' : 'Result');
   const items = new Map(challenge.items.map(item => [item.id, item]));
 
   function clearGrid() {
     setGrid(emptyGrid());
     setSelection(undefined);
-    setConfirmation('');
   }
 
   function confirmCraft(mode: 'manual' | 'automatic') {
     if (!result) return;
-    const isNew = onDiscover(result);
+    const discovery = onDiscover(result);
+    const isNew = discovery !== 'duplicate';
     if (!isNew && mode === 'automatic') return;
     clearGrid();
-    setConfirmation(isNew ? `Objeveno: ${result.name}.` : `${result.name} už jsi vyrobil dříve.`);
+    if (discovery === 'daily-complete') {
+      setConfirmation({ title: 'Daily challenge complete!', message: `${result.name} was your final discovery.`, iconPath: result.iconPath });
+      return;
+    }
+    setConfirmation({ title: isNew ? 'New discovery!' : 'Already discovered',
+      message: isNew ? result.name : `You already crafted ${result.name}.`, iconPath: result.iconPath });
   }
 
   const autoConfirm = useEffectEvent(() => confirmCraft('automatic'));
@@ -58,10 +66,12 @@ export function Workbench({ challenge, onDiscover }: {
     if (autoCraft && result && !dragging) autoConfirm();
   }, [autoCraft, result, dragging]);
 
-  function setSlot(index: number, id: string | null) {
-    setConfirmation('');
-    setGrid(previous => previous[index] === id ? previous :
-      previous.map((current, slot) => slot === index ? id : current));
+  function setSlot(index: number, id: string | null, { onlyIfEmpty = false } = {}) {
+    setGrid(previous => {
+      const current = previous[index];
+      if (current === id || (onlyIfEmpty && current !== null)) return previous;
+      return previous.map((item, slot) => slot === index ? id : item);
+    });
   }
 
   function remove(index: number) {
@@ -130,7 +140,7 @@ export function Workbench({ challenge, onDiscover }: {
           held.x + (x - held.x) * i / steps, held.y + (y - held.y) * i / steps);
         if (index !== undefined) crossed.add(index);
       }
-      for (const index of crossed) setSlot(index, held.id);
+      for (const index of crossed) setSlot(index, held.id, { onlyIfEmpty: true });
       if (crossed.size) held.painted = true;
     }
     held.x = x;
@@ -149,7 +159,7 @@ export function Workbench({ challenge, onDiscover }: {
     if (!held || event.pointerId !== held.pointerId || event.button !== 0) return;
     const slot = slotAt(event.clientX, event.clientY);
     if (held.moving && slot !== undefined) {
-      if (event.shiftKey) setSlot(slot, held.id);
+      if (event.shiftKey) setSlot(slot, held.id, { onlyIfEmpty: true });
       else if (!held.painted) place(slot, held.source, true);
     }
     endDrag();
@@ -181,20 +191,20 @@ export function Workbench({ challenge, onDiscover }: {
         <ItemIcon item={items.get(preview.id)!} />
       </span>}
       <div className="panel-heading">
-        <h2 id="workbench-title">Crafting stůl</h2>
+        <h2 id="workbench-title">Crafting Table</h2>
         <button type="button" className="clear" disabled={!hasItems}
-          onClick={clearGrid}>Vyčistit</button>
+          onClick={clearGrid}>Clear</button>
       </div>
       <div className="crafting-surface">
         <div className="crafting-area">
-          <div className="slots grid grid-cols-3" role="group" aria-label="Crafting mřížka">
+          <div className="slots grid grid-cols-3" role="group" aria-label="Crafting grid">
             {grid.map((id, index) => {
               const item = id ? items.get(id) : undefined;
               const active = selection?.kind === 'slot' && selection.index === index;
               return (
                 <button key={index} type="button" className="slot"
                   data-grid-slot={index} data-over={preview?.slot === index} aria-pressed={active}
-                  aria-label={`Slot ${index + 1} – ${item?.name ?? 'prázdný'}`}
+                  aria-label={`Slot ${index + 1} – ${item?.name ?? 'empty'}`}
                   title={item?.name}
                   onPointerDown={event => hold(event, { kind: 'slot', index })}
                   onClick={event => clickSlot(index, event.shiftKey)}
@@ -213,27 +223,26 @@ export function Workbench({ challenge, onDiscover }: {
           <span aria-hidden="true" className="craft-arrow" />
           <div className="craft-output">
             <button type="button" disabled={!result} className="slot output-slot"
-              aria-label={result ? `Vyrobit ${result.name} ×${result.count}` : 'Výsledek craftingu'}
+              aria-label={result ? `Craft ${result.name} ×${result.count}` : 'Crafting result'}
               onClick={() => confirmCraft('manual')}>
               {result && <><ItemIcon item={result} /><span className="output-count">{result.count}</span></>}
             </button>
             <p className="output-name" role="status">{outputName}</p>
-            {error && <button type="button" className="retry" onClick={retry}>Ověřit znovu</button>}
+            {error && <Toast title="Recipe check failed" message="Try checking this recipe again." error>
+              <button type="button" className="challenge-action" onClick={retry}>Try again</button>
+            </Toast>}
           </div>
         </div>
-        <p className="craft-feedback" role="status">{confirmation}</p>
+        {confirmation && <Toast {...confirmation} transient onDismiss={() => setConfirmation(undefined)} />}
         <label className="auto-craft">
           <input type="checkbox" checked={autoCraft} onChange={event => setAutoCraft(event.target.checked)} />
-          Automaticky vyrábět nové předměty
+          Auto-craft new items
         </label>
       </div>
 
       <div className="supplies">
-        <div className="supplies-heading">
-          <h3>Suroviny</h3>
-          <span title="Neomezené množství">∞</span>
-        </div>
-        <div className="palette grid grid-cols-7" role="group" aria-label="Dostupné suroviny">
+        <h3 className="supplies-heading">Ingredients</h3>
+        <div className="palette grid grid-cols-7" role="group" aria-label="Available ingredients">
           {challenge.items.map(item => {
             const active = selection?.kind === 'item' && selection.id === item.id;
             return (
@@ -246,7 +255,8 @@ export function Workbench({ challenge, onDiscover }: {
             );
           })}
         </div>
-        <p className="controls">Surovinu přetáhni nebo ji vyber a klepni na slot. <kbd>Shift</kbd> při tažení vyplní víc slotů. <kbd>Shift</kbd> + kliknutí předmět odebere.</p>
+        <p className="controls">Drag an ingredient or select it and click a slot. Hold <kbd>Shift</kbd> while dragging to fill empty slots only. <kbd>Shift</kbd>-click to remove an item.</p>
+        {children}
       </div>
     </section>
   );

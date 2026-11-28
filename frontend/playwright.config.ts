@@ -1,11 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://localhost:3000';
+const deployedUrl = process.env.PLAYWRIGHT_BASE_URL;
+const port = process.env.PLAYWRIGHT_PORT ?? '3000';
+const baseURL = deployedUrl ?? `http://localhost:${port}`;
 export default defineConfig({
   testDir: './tests',
   use: { baseURL },
-  webServer: {
-    command: 'npm run dev -- --hostname localhost',
+  webServer: deployedUrl ? undefined : {
+    command: `npm run dev -- --hostname localhost --port ${port}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 90_000,

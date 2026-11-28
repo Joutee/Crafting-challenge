@@ -5,12 +5,17 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "node --import tsx --test tests/crafting.test.ts",
-    "test:integration": "node --import tsx --test tests/integration.test.ts",
+    "test": "node --import tsx --test tests/crafting.test.ts tests/rate-limit.test.ts",
+    "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration.test.ts tests/challenges.integration.test.ts",
+    "test:graph": "node --import tsx --test tests/challenge-graph.test.ts",
+    "test:quota": "node --import tsx --test tests/creation-quota.integration.test.ts",
+    "test:daily": "node --import tsx --test --test-timeout=30000 tests/daily.integration.test.ts",
+    "daily:check": "node dist/check-daily.js",
     "validate": "node dist/validate.js"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^10.3.0",
     "fastify": "^5.12.8",
     "neo4j-driver": "^6.3.2"
   },

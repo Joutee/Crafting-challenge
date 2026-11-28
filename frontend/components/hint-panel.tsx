@@ -7,15 +7,15 @@ export function HintPanel({ hints, discovered }: { hints: Hint[]; discovered: It
 
   return (
     <details className="hint-panel">
-      <summary>Nápověda</summary>
+      <summary>Hints</summary>
       {remaining.length > 0 ? (
         <>
-          <p>Zbývá objevit {remaining.length} z {hints.length} předmětů.</p>
-          <div className="hint-icons" aria-hidden="true">
+          <p>{remaining.length} of {hints.length} items left to discover.</p>
+          <div className="hint-icons" tabIndex={0} role="region" aria-label="Silhouettes of undiscovered items">
             {remaining.map(hint => <span key={hint.id}><ItemIcon item={hint} /></span>)}
           </div>
         </>
-      ) : <p>Všechny předměty už máš objevené.</p>}
+      ) : <p>You’ve discovered every item.</p>}
     </details>
   );
 }

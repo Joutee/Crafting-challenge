@@ -37,3 +37,30 @@ export function loadOrStartChallenge(challengeId: string): number {
   }
   return now;
 }
+
+export function loadFinishSeconds(challengeId: string): number | null {
+  try {
+    const saved = localStorage.getItem(`${key(challengeId)}:finishSeconds`);
+    if (saved !== null && /^\d+$/.test(saved) && Number.isSafeInteger(Number(saved))) return Number(saved);
+  } catch {
+    // Storage is optional.
+  }
+  return null;
+}
+
+export function recordFinishSeconds(challengeId: string, startedAt: number): number {
+  const previous = loadFinishSeconds(challengeId);
+  if (previous !== null) return previous;
+  const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  try {
+    localStorage.setItem(`${key(challengeId)}:finishSeconds`, String(seconds));
+  } catch {
+    // Keep the result in memory for this visit.
+  }
+  return seconds;
+}
+
+export function formatDuration(seconds: number): string {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+}

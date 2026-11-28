@@ -1,5 +1,7 @@
 services:
   backend:
+    environment:
+      BEHIND_CADDY: "true"
     ports:
       # Gateway of the VPS Docker network apps_proxy, reachable by Caddy.
       - "172.21.0.1:18353:3000"

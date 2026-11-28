@@ -1,15 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { loadOrStartChallenge } from '../lib/progress';
+import { formatDuration } from '../lib/progress';
 
-export function ChallengeTimer({ challengeId }: { challengeId: string }) {
+export function ChallengeTimer({ startedAt, complete, finishSeconds }: {
+  startedAt: number;
+  complete: boolean;
+  finishSeconds: number | null;
+}) {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
-    const start = loadOrStartChallenge(challengeId);
+    if (complete) return;
     function update() {
-      setSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+      setSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
     }
     update();
     const interval = window.setInterval(update, 1000);
@@ -18,14 +22,16 @@ export function ChallengeTimer({ challengeId }: { challengeId: string }) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [challengeId]);
+  }, [startedAt, complete]);
 
-  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
   return (
-    <span className="challenge-time">
-      Čas výzvy <span role="timer" aria-label="Čas od otevření výzvy">
-        {parts.map(part => String(part).padStart(2, '0')).join(':')}
-      </span>
-    </span>
+    <section className="challenge-time panel-heading" aria-labelledby="timer-title">
+      <h2 id="timer-title">{complete ? 'Finish Time' : 'Challenge Time'}</h2>
+      {complete ? (
+        <span className="timer-value">{finishSeconds === null ? 'Not recorded' : formatDuration(finishSeconds)}</span>
+      ) : (
+        <span className="timer-value" role="timer" aria-label="Time since opening the challenge">{formatDuration(seconds)}</span>
+      )}
+    </section>
   );
 }

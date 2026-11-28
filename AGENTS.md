@@ -16,14 +16,14 @@ Tématem jsou Minecraft recepty a jejich výroba v crafting tabulce.
 
 ## Schválené technologie
 
-- **Frontend:** Next.js, React, TypeScript a Tailwind CSS. Frontend se spouští lokálně.
+- **Frontend:** Next.js, React, TypeScript a Tailwind CSS. Vývoj probíhá lokálně, produkční frontend běží na Vercel Hobby.
 - **Vzhled:** vlastní CSS pro Minecraft UI; preferuj běžné HTML komponenty
   a CSS Grid pro políčka. Herní engine není pro současný rozsah potřeba.
 - **Databáze:** Neo4j. Recepty a jejich vztahy mají využívat grafovou databázi;
   nenahrazuj ji jinou databází ani trvalým seznamem receptů pouze ve frontendu.
 - **Backend:** Node.js, TypeScript, Fastify a neo4j-driver.
 - **Provoz:** backend a Neo4j Community běží na VPS v samostatném Docker
-  Compose projektu. Lokální frontend používá veřejné HTTPS API na IP adrese VPS. Pro vývoj lze využít také SSH tunel.
+  Compose projektu. Lokální i produkční frontend mohou používat veřejné HTTPS API na IP adrese VPS. Pro vývoj lze využít také SSH tunel.
 
 ## Aktuální obsah repozitáře
 
@@ -35,8 +35,8 @@ Tématem jsou Minecraft recepty a jejich výroba v crafting tabulce.
 - Zdrojové recepty mohou odkazovat na konkrétní ID předmětu i na tag,
   například `#minecraft:planks`. Při práci s importem ověř skutečný formát
   a navazující tagy v dodaných datech.
-- `frontend/` — Next.js obrazovka statické denní výzvy, herní stav a ikony.
-- `backend/` — Fastify API, dotazy do Neo4j a ověřování receptů.
+- `frontend/` — Next.js s denní výzvou na úvodní stránce, jednotný editor, připojení k výzvě, sdílená herní komponenta a ikony.
+- `backend/` — Fastify API, vyhledávání, generování, náhled a ukládání výzev v Neo4j a ověřování receptů.
 - `scripts/` — konverze a obnova dumpu, záloha, seed a validace.
 - `docker-compose.yml` — backend a Neo4j s persistentním volume a interní sítí.
 - `data_transformation_scripts/` — implementovaná Python pipeline pro stažení,
@@ -68,12 +68,14 @@ popis aktuálního stavu v tomto dokumentu pravdivý.
 - Recepty mají stabilní Minecraft ID; způsob převodu ID na název obrázku
   řeš jednotně.
 
-## Další fáze
+## Výzvy a hosting
 
-- Graf používá `Challenge` s vazbami `OFFERS` na uzly `Item`. API pro MVP
-  načítá statickou výzvu `daily-seed-001`.
-- Automatické denní výzvy, vlastní sdílené výzvy a hosting frontendu jsou
-  samostatné budoucí fáze.
+- Graf používá `Challenge` s vazbami `OFFERS` na uzly `Item`. První GET
+  pro nový den UTC uloží výzvu `daily-YYYY-MM-DD` pomocí stejného generátoru
+  jako editor. Vlastní výzvy zůstávají dostupné podle sdílecího kódu.
+- Backend povolí vytvoření 10 vlastních výzev z jedné IP za kalendářní den UTC.
+  Počet úspěšných vytvoření ukládá v Neo4j ve stejné transakci jako výzvu.
+- Produkční frontend je na `https://crafting-challenge.vercel.app`.
 
 ## Pravidla další práce
 
@@ -81,7 +83,7 @@ popis aktuálního stavu v tomto dokumentu pravdivý.
 - Zachovej rozpoznatelný Minecraft vzhled podle reference: pixelové textury,
   hranaté sloty, plastické okraje a čitelné počty předmětů.
 - Preferuj malé komponenty a oddělení UI od logiky receptů a API komunikace.
-- Přidávej závislosti podle skutečné potřeby; jedna stránka zatím nevyžaduje router.
+- Přidávej závislosti podle skutečné potřeby; používej stávající Next.js App Router.
 - Nevkládej do repozitáře hesla ani skutečné `.env` soubory.
   Při zavádění konfigurace přidej příklad bez tajných hodnot.
 - Respektuj existující necommitnuté změny uživatele a nevracej je zpět.

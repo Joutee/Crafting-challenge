@@ -1,6 +1,20 @@
 # Minecraft Crafting Challenge
 
-Denní výzva pro Minecraft Java Edition 1.21.4. Hráč má sedm neomezených surovin a skládá je do mřížky 3 × 3. Po potvrzení výsledku se každý typ předmětu započítá jednou. Objevy zůstávají v prohlížeči pod ID výzvy. Při prvním otevření výzvy se do localStorage uloží čas začátku. Časovač od něj měří uplynulou dobu včetně času stráveného mimo hru. Aktivní výzva `daily-seed-001` se zobrazí každý den bez ohledu na datum.
+Denní a sdílené výzvy pro Minecraft Java Edition 1.21.4. Hráč má sedm neomezených surovin a skládá je do mřížky 3 × 3. Po potvrzení výsledku se každý typ předmětu započítá jednou. Objevy zůstávají v prohlížeči pod ID výzvy. Při prvním otevření výzvy se do localStorage uloží čas začátku. Časovač od něj měří uplynulou dobu včetně času stráveného mimo hru. Denní výzva vznikne při prvním načtení v daném dni UTC a zůstane uložená v Neo4j.
+
+**Produkce** · [Hra na Vercelu](https://crafting-challenge.vercel.app) · [Stav HTTPS API na VPS](https://130.61.226.64/api/health)
+
+| Stránka | Použití |
+| --- | --- |
+| `/` | Rovnou otevře Daily Challenge. Horní lišta umožňuje hrát denní výzvu, vytvořit vlastní nebo se připojit kódem. |
+| `/daily` | Původní statická denní výzva. |
+| `/create` | Jeden editor pro generování a individuální výměnu všech sedmi surovin. |
+| `/join` | Otevření výzvy pomocí sdílecího kódu. |
+| `/challenge/[code]` | Hraní uložené výzvy bez účtu. |
+
+Při otevření editor automaticky vygeneruje sedm předmětů. Kliknutím na libovolný slot otevři vyhledávání náhrady. Předměty použité v ostatních slotech jsou ve výběru zakázané. **Reroll** vymění celou sedmici. Po ruční výměně editor s krátkou prodlevou aktualizuje počet unikátních výsledků. Sdílet lze i výzvu s nulovým počtem výsledků.
+
+**Create & Share** atomicky uloží výzvu a nabídne **Copy Code**, **Copy Link** a **Play Challenge** na stejné stránce. Složení uložené výzvy je neměnné. Hráči používají stejnou herní komponentu jako u Daily Challenge. Jejich objevy a časovač mají v prohlížeči vlastní klíč podle ID výzvy.
 
 ## Spuštění lokálního frontendu
 
@@ -21,18 +35,23 @@ Surovinu přetáhni nebo vyber kliknutím a vkládej klikáním či klepáním n
 ## Architektura a API
 
 ```text
-Prohlížeč s lokálním Next.js frontendem
+Prohlížeč s Next.js frontendem z Vercelu nebo localhostu
    → HTTPS na 130.61.226.64:443 → Caddy → HTTP na interní Docker adrese
    → Fastify (port 3000 v kontejneru)
    → Bolt v interní síti Compose → Neo4j Community (7687)
 ```
 
-VPS projekt je v `~/minecraft-crafting-challenge`. Docker Compose spravuje backend a Neo4j Community 2026.10.2. Docker volume `minecraft-crafting-challenge_neo4j-data` uchovává databázi mezi restarty. Neo4j nemá publikované porty. Next.js, TypeScript a Tailwind CSS slouží k lokálnímu vývoji frontendu. Next.js nemá databázové přihlašovací údaje.
+VPS projekt je v `~/minecraft-crafting-challenge`. Docker Compose spravuje backend a Neo4j Community 2026.10.2. Docker volume `minecraft-crafting-challenge_neo4j-data` uchovává databázi mezi restarty. Neo4j nemá publikované porty. Next.js, TypeScript a Tailwind CSS tvoří frontend obsluhovaný Vercel Hobby. Statické PNG ikony jsou v `frontend/public/icons`. Databázové přihlašovací údaje používá výhradně backend a Neo4j.
 
 | Metoda a cesta | Výsledek |
 | --- | --- |
 | `GET /api/health` | Stav API a spojení s Neo4j. Při výpadku databáze vrací 503. |
-| `GET /api/challenges/daily` | ID, název, datum, sedm položek podle pořadí slotů a `totalResults`. Pole `hints` obsahuje ID a cesty k ikonám dosažitelných výsledků. |
+| `GET /api/challenges/daily` | Vyhledá nebo vytvoří výzvu pro aktuální UTC den. Vrací `daily-YYYY-MM-DD`, datum, sedm položek se sloty 0–6, `totalResults` (také jako `maxDiscoverable`) a `hints` s ikonami unikátních výsledků. Odpověď má `Cache-Control: no-store`. |
+| `GET /api/items/search?q=...` | Vrací `items` s ID, názvem a cestou k ikoně. Hledá podle názvu nebo ID bez ohledu na velikost písmen. Limit je 40 položek. |
+| `POST /api/challenges/generate` | Vrací `items` a `totalResults`. Volitelné `exclude` obsahuje sedm ID předchozího návrhu pro reroll. Pouze čtení. |
+| `POST /api/challenges/preview` | Přijímá `{ items: string[] }` a pro sedm existujících unikátních ID vrací `totalResults`. Pouze čtení. |
+| `POST /api/challenges` | Přijímá stejná pole jako preview a vrací HTTP 201 s `id`, `type`, `shareCode` a `shareUrl`. |
+| `GET /api/challenges/:code` | Vrací vlastní výzvu s typem, názvem, sedmi položkami podle slotů, `totalResults` a nápovědami. Chybějící nebo neplatný kód vrací 404. |
 | `POST /api/crafting/check` | Přijímá `challengeId` a devět slotů `grid` v pořadí po řádcích. Vrací `valid`, `recipeId` a `result` s ID, názvem, počtem a cestou k ikoně. |
 
 Prázdný slot je `null`. Chybná struktura žádosti vrací 400, neznámé ID výzvy 404. Syntakticky platné ID mimo nabídku výzvy nebo mřížka bez shody vrací `valid: false`.
@@ -47,19 +66,112 @@ Prázdný slot je `null`. Chybná struktura žádosti vrací 400, neznámé ID v
 (IngredientGroup)-[:ALLOWS]->(Item)
 ```
 
-Jedinečné `Challenge.id` identifikuje výzvu. Složená unikátnost `(type, date)` dovoluje jednu denní výzvu pro každý kalendářní den. Seed [daily.cypher](scripts/seed/daily.cypher) v jedné datové transakci kontroluje sedm existujících položek, uloží výzvu a ověří jejích sedm odlišných vazeb.
+Omezení unikátnosti `Challenge.id` backend ověří při startu pomocí `CREATE CONSTRAINT … IF NOT EXISTS`. Vlastní výzva dostane 16znakový URL-safe kód z 96 kryptograficky náhodných bitů. Při kolizi backend zkusí nový kód. Jedna transakce najde sedm existujících různých uzlů `Item`, vytvoří výzvu typu `custom` s časem vytvoření a uloží i ověří sedm vazeb `OFFERS` se sloty 0–6. Produkční Neo4j má navíc omezení unikátnosti `(type, date)`. Datumy denních výzev mají databázový typ `date` a vlastní výzvy se ukládají bez data.
 
-Parametrizované Cypher dotazy v [graph.ts](backend/src/repositories/graph.ts) čtou nabídku přes `OFFERS` a kandidáty přes `REQUIRES`, členy skupin přes `ALLOWS` a výstupy přes `PRODUCES`. Kandidáti musí mít dostupnou položku pro každý požadavek. Při kontrole mřížky se kandidáti filtrují také podle počtu zaplněných slotů.
+Parametrizované Cypher dotazy v [graph.ts](backend/src/repositories/graph.ts) čtou nabídku přes `OFFERS`, ingredience přes `REQUIRES`, členy skupin přes `ALLOWS` a výstupy přes `PRODUCES`. Fastify sdílí tentýž zkompilovaný katalog pro hru, náhled a generátor. Při dalším požadavku po 60 sekundách se katalog obnoví z grafu. Při kontrole mřížky se nejdřív ověří příslušnost surovin k výzvě a počet obsazených slotů.
 
 Backend spáruje položky, tagy a explicitní alternativy z `Recipe.sourceJson` s požadavky v grafu a ověří množství. Shaped recepty porovnává nad ohraničujícím obdélníkem neprázdných slotů, v původní i horizontálně zrcadlené orientaci. Vnitřní prázdná políčka musí zůstat prázdná. U shapeless receptů musí každý požadavek obsadit vlastní slot, i když mají skupiny společné členy. Při více shodách je výběr stabilní podle ID receptu.
 
-[reachableResults](backend/src/services/challenge.ts) sestavuje množinu dosažitelných ID výsledků z grafu. Každou použitelnou ingredienci lze použít opakovaně. Více receptů se stejným výsledným ID se proto započítá jen jednou.
+[Výpočet dostupných výsledků](backend/src/crafting/recipes.ts) sestavuje množinu dosažitelných ID výsledků. Každou nabídnutou ingredienci lze použít opakovaně. Každý recept musí mít vhodnou nabídnutou položku pro každý obsazený slot, včetně alternativ. Opakované výstupní ID se počítá jednou. Výsledky se mezi ingredience nepřidávají.
+
+[Generátor](backend/src/services/generate.ts) náhodně vybírá recepty z grafu. Pro jednotlivé pozice zkouší už vybrané předměty nebo vylosuje povolenou alternativu s ikonou. Započítává pouze výběry, které pokryjí celý recept a vejdou se do sedmi různých surovin. Zbývající sloty doplní z dostupných ingrediencí receptů. Stejnou funkcí jako preview ověří výsledky celé kombinace. Přijme první návrh s alespoň `CHALLENGE_MIN_RESULTS` různými výsledky. Výchozí hodnota je 5. Generátor zkouší nejvýše 48 kandidátů s výpočetním rozpočtem 250 ms a při neúspěchu vrací 503.
+
+## Automatické denní výzvy
+
+Lazy initialization znamená, že první požadavek v novém UTC dni spustí vytvoření přímo ve Fastify. Dny bez návštěv mohou zůstat bez výzvy. Plánovač ani samostatný worker nejsou potřeba. Po restartu backend načte uložený záznam stejným postupem.
+
+[`getOrCreateDailyChallenge`](backend/src/services/daily.ts) načte uzel `Challenge` s ID `daily-YYYY-MM-DD`. Když chybí, zavolá `generateChallengeItems` se stejným katalogem a limitem `CHALLENGE_MIN_RESULTS` jako editor. Generování probíhá před zapisovací transakcí. Společná transakce ověří sedm různých položek, vytvoří uzel s `type: 'daily'`, `date` a `createdAt` a potvrdí ho se sedmi vazbami `OFFERS`.
+
+Současné požadavky v jedné instanci Fastify sdílejí probíhající operaci pro dané datum. Při závodu mezi instancemi jedinečný `Challenge.id` propustí jediný zápis. Druhá instance po kolizi načte výzvu vítěze a při krátké prodlevě to zkusí znovu. Každá dříve vygenerovaná denní výzva zůstává uložená.
+
+Při selhání API vrátí 503 a další požadavek může generovat znovu. Logy obsahují datum, ID, výsledek operace, počet dosažitelných výsledků, dobu generování a chybu, pokud nastala. Interní CLI pouze čte. Bez argumentu kontroluje dnešní UTC datum a vrací nenulový stav při chybějící výzvě.
+
+```bash
+npm --prefix backend run build
+npm --prefix backend run daily:check -- 2026-12-01
+sudo -n docker compose exec -T backend npm run daily:check
+```
+
+API a požadavek z prohlížeče používají `no-store`. Otevřená hra kontroluje UTC datum z místního času i při návratu do záložky. Oznámení **New Daily Challenge available** umožní hráči přejít na novou sedmici stiskem **Load new challenge**. Objevy a čas jsou v prohlížeči vedené podle ID výzvy.
+
+### Ukázky Cypher
+
+Vyhledání denní výzvy pro parametr `$date` ve formátu `YYYY-MM-DD`.
+
+```cypher
+MATCH (c:Challenge {id: 'daily-' + $date, type: 'daily', date: date($date)})
+RETURN c.id AS id, c.date AS date, c.createdAt AS createdAt;
+```
+
+Načtení nabídky denní výzvy ve správném pořadí.
+
+```cypher
+MATCH (:Challenge {id: 'daily-' + $date, type: 'daily'})-[r:OFFERS]->(item:Item)
+RETURN r.slot AS slot, item.id AS id, item.name AS name
+ORDER BY slot;
+```
+
+Pro den, kdy výzva vznikla, očekávej `dailyCount = 1`.
+
+```cypher
+MATCH (c:Challenge {type: 'daily', date: date($date)})
+RETURN count(c) AS dailyCount;
+```
+
+
+Vytvoření s připravenými parametry `$id` (nový bezpečný kód) a `$ids` (sedm různých ID v požadovaném pořadí). Použij v zapisovací transakci a potvrď ji až po vrácení `offerCount = 7`.
+
+```cypher
+UNWIND range(0, size($ids) - 1) AS slot
+MATCH (item:Item {id: $ids[slot]})
+WITH collect({slot: slot, item: item}) AS offers, count(DISTINCT item) AS distinctItems
+WHERE size(offers) = 7 AND distinctItems = 7
+CREATE (c:Challenge {id: $id, type: 'custom',
+  title: 'Custom Crafting Challenge', createdAt: datetime()})
+WITH c, offers
+UNWIND offers AS offer
+WITH c, offer.slot AS slot, offer.item AS item
+CREATE (c)-[r:OFFERS {slot: slot}]->(item)
+RETURN c.id AS id, count(r) AS offerCount;
+```
+
+Načtení výzvy a její nabídky podle kódu `$id`.
+
+```cypher
+MATCH (c:Challenge {id: $id})-[r:OFFERS]->(item:Item)
+WITH c, r, item ORDER BY r.slot
+RETURN c.id AS id, c.type AS type, c.title AS title,
+  collect(item { .id, .name, .iconPath, slot: r.slot }) AS items;
+```
+
+Předvýběr crafting receptů pro nabídku `$ids`. Backend následně použije `sourceJson` pro rozmístění a při hraní ověří konkrétní mřížku.
+
+```cypher
+MATCH (recipe:Recipe)-[output:PRODUCES]->(result:Item)
+WHERE recipe.type IN ['minecraft:crafting_shaped', 'minecraft:crafting_shapeless']
+MATCH (recipe)-[need:REQUIRES]->(ingredient)
+OPTIONAL MATCH (ingredient:IngredientGroup)-[:ALLOWS]->(member:Item)
+WITH recipe, output, result, need, ingredient, collect(member.id) AS alternatives
+WITH recipe, result, output, collect({
+  quantity: need.quantity,
+  choices: CASE WHEN ingredient:Item THEN [ingredient.id] ELSE alternatives END
+}) AS requirements
+WHERE all(need IN requirements WHERE any(id IN need.choices WHERE id IN $ids))
+RETURN recipe.id AS recipeId, result.id AS resultId, output.quantity AS outputCount, requirements
+ORDER BY recipeId;
+```
 
 ## HTTPS na VPS
+
+HTTP server backendu má desetisekundovou lhůtu pro příjem hlaviček i celého požadavku. Vypršení kontroluje každou sekundu. Tělo požadavku má limit 4 096 bajtů. Lhůta se vztahuje na příjem dat backendem a běží od chvíle, kdy k němu požadavek dorazí.
 
 Caddy na portu 443 obsluhuje pro IP `130.61.226.64` cestu `/api/*`. Automaticky získává a obnovuje krátkodobý IP certifikát Let's Encrypt přes HTTP-01 na portu 80. Nastavení `default_sni` umožňuje připojení klientům, kteří při spojení na IP vynechají název serveru.
 
 Na VPS je soubor `deploy/https/docker-compose.override.yml` zkopírovaný vedle hlavního Compose souboru. Zpřístupňuje backend proxy přes bránu sítě `apps_proxy` na `172.21.0.1:18353`. Při změně adresy této brány aktualizuj override i upstream v `crafting.caddyfile`.
+
+Z jedné klientské IP lze uložit **10 vlastních výzev za kalendářní den UTC**. Zařízení za stejnou veřejnou IP sdílejí kvótu. Započítá se jen úspěšné vytvoření přes `POST /api/challenges`. Neo4j aktualizuje počítadlo a uloží výzvu v jedné transakci. Klíč počítadla obsahuje datum a otisk IP pro daný den. Po vyčerpání denní kvóty vrací API HTTP `429` s kódem `DAILY_CHALLENGE_LIMIT` a hlavičkou `Retry-After` v sekundách do půlnoci UTC.
+
+Před zpracováním požadavku platí také minutové limity na IP. Kontroly craftingu mají limit 180, vyhledávání 90, generování 20, preview 60, pokusy o uložení vlastní výzvy 10 a načítání vlastní výzvy 60. Daily a kontrola stavu mají základní limit 30 za minutu. Minutová počítadla jsou v paměti backendu a při překročení API vrací HTTP `429` s vlastním `Retry-After`. Compose override zapíná `BEHIND_CADDY`, aby Fastify použil klientskou IP předanou nejbližší proxy. Tuto volbu používej u backendu přístupného přes Caddy a interní porty.
 
 Aktivní Caddyfile patří vydání Curiocastu. Pokud ho nové vydání nahradí, znovu aplikuj konfiguraci projektu. Skript zachová ostatní virtuální hosty, ověří výslednou konfiguraci a načte ji signálem SIGUSR1.
 
@@ -69,7 +181,31 @@ ssh apps-server-admin 'cd ~/minecraft-crafting-challenge && cp deploy-https/dock
 curl -fsS https://130.61.226.64/api/health
 ```
 
-## Obnova a seed na VPS
+## Produkční frontend na Vercelu
+
+Projekt `joutees-projects/crafting-challenge` na Hobby používá framework Next.js a Root Directory `frontend`. `NEXT_PUBLIC_API_BASE_URL` v produkčním prostředí nastav na `https://130.61.226.64`. Vercel použije standardní `next build`. Odkazy směřují na stabilní produkční doménu `https://crafting-challenge.vercel.app`. [Nastavení buildu Vercelu](https://vercel.com/docs/builds/configure-a-build)
+
+Git integrace projektu Vercel sleduje větev `main` repozitáře `Joutee/Crafting-challenge`. Aktuální produkce byla nasazena z tohoto pracovního stromu přes Vercel CLI. Pro další ruční nasazení spusť z kořene repozitáře následující příkazy. [Dokumentace Vercel CLI](https://vercel.com/docs/cli/deploy)
+
+```bash
+npx vercel login
+npx vercel link --project crafting-challenge --scope joutees-projects
+npx vercel deploy --prod --build-env NEXT_PUBLIC_API_BASE_URL=https://130.61.226.64
+```
+
+| Proměnná | Kde a k čemu |
+| --- | --- |
+| `NEXT_PUBLIC_API_BASE_URL` | Ve Vercelu nebo `frontend/.env.local`. Základní URL HTTPS API pro prohlížeč. |
+| `PUBLIC_FRONTEND_URL` | V projektovém `.env` na VPS. Základní adresa sdílecích odkazů. Výchozí je `http://localhost:3000`. |
+| `FRONTEND_ORIGINS` | V projektovém `.env` na VPS. Přesný seznam povolených originů oddělených čárkou. V produkci obsahuje doménu Vercelu a lokální originy pro vývoj. |
+| `CHALLENGE_MIN_RESULTS` | V projektovém `.env` backendu. Nejmenší počet různých výsledků při generování. Výchozí hodnota je 5. |
+| `NEO4J_PASSWORD` | V projektovém `.env` na VPS nebo v prostředí samostatně spuštěného backendu. |
+| `NEO4J_URI`, `NEO4J_USER` | Interní připojení z backendu, v Compose `bolt://neo4j:7687` a `neo4j`. |
+| `API_HOST_PORT`, `BEHIND_CADDY` | Publikovaný port backendu na loopbacku a důvěra v nejbližší reverzní proxy. Produkční Compose override nastavuje proxy režim. |
+
+Aktualizuj backend před nasazením frontendu, který používá nové API. Při prvním přechodu na automatické Daily ověř případnou historickou testovací výzvu se stejným datem. V produkci byl po exportu a potvrzení odstraněn testovací seed `daily-seed-001` s datem 28. 11. 2026, aby první GET mohl založit výzvu pod novým ID. Ostatní výzvy a katalog zůstaly uložené. Při změně produkční domény aktualizuj `PUBLIC_FRONTEND_URL` i `FRONTEND_ORIGINS` a znovu vytvoř backendový kontejner.
+
+## Obnova dat na VPS
 
 Při prvním nasazení zkopíruj `docker-compose.yml`, `.env.example`, `backend/` se zdrojovými soubory, `scripts/` a kompatibilní dump do vyhrazeného projektového adresáře. V `.env` s právy `600` nastav `NEO4J_PASSWORD`. Pro Docker na tomto serveru se používá `sudo -n`.
 
@@ -90,12 +226,13 @@ cd ~/minecraft-crafting-challenge
 sudo -n ./scripts/restore-db/restore.sh neo4j-community.dump
 sudo -n ./scripts/validation/cypher.sh < scripts/restore-db/community-schema.cypher
 sudo -n ./scripts/validation/cypher.sh < scripts/validation/graph.cypher
-sudo -n ./scripts/seed/seed.sh
 sudo -n docker compose up -d --build --wait
 sudo -n docker compose exec -T backend npm run validate
 ```
 
-Validace kontroluje 1 385 předmětů, 932 receptů včetně `sourceJson`, 230 skupin, 4 781 původních vztahů, jeden uzel výzvy a sedm vazeb `OFFERS`. Každý recept projde také kontrolou shody množství a výstupu mezi grafem a `sourceJson`.
+Validace kontroluje 1 385 předmětů, 932 receptů včetně `sourceJson`, 230 skupin a 4 781 původních vztahů katalogu. Každý recept projde kontrolou shody množství a výstupu mezi grafem a `sourceJson`. Denní výzvy lze ověřit přes `daily:check` nebo pomocí Cypher dotazů výše.
+
+Při čistě lokálním vývoji použij stejný Compose v kořeni repozitáře. Vytvoř `.env` z `.env.example`, nastav vlastní `NEO4J_PASSWORD` a do prázdného lokálního volume obnov kompatibilní vývojový dump. Pro obnovu a schéma použij výše uvedené příkazy bez `ssh` a `sudo -n`, pokud místní Docker funguje pod tvým účtem. Poté nastav `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18353` ve frontendové konfiguraci.
 
 ## Ikony a testy
 
@@ -106,14 +243,40 @@ Z kořene repozitáře ověř API, logiku craftingu a oba režimy prohlížeče.
 ```bash
 npm --prefix backend ci
 npm --prefix backend test
-export MVP_API_URL=https://130.61.226.64
+export MVP_API_URL=http://127.0.0.1:18353
 npm --prefix backend run test:integration
 python3 scripts/validation/check-all-results.py
 cd frontend
 npm ci
 npx playwright install chromium
-npm run test:e2e
+NEXT_PUBLIC_API_BASE_URL="$MVP_API_URL" npm run test:e2e
 npm run build
+```
+
+Integrační sada vytváří testovací výzvy. Pro lokální běh použij izolovanou vývojovou databázi s importovaným katalogem. Při opakování počítej s minutovým limitem pokusů a denní kvótou úspěšných zápisů. Restart backendu vynuluje pouze minutová počítadla. Při lokálním E2E nastav `NEXT_PUBLIC_API_BASE_URL` na stejné API a `PUBLIC_FRONTEND_URL` na URL lokálního frontendu.
+
+Souběžná vytvoření, restart a obnovení kvóty o půlnoci ověříš nad izolovanou Neo4j s importovanými předměty. Nastav její `NEO4J_PASSWORD` v prostředí shellu a spusť:
+
+```bash
+QUOTA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 npm --prefix backend run test:quota
+```
+
+Přímý integrační test zapisovací transakce, přesného počtu a pořadí vazeb i chování při kolizi spusť s přístupem k vývojové Neo4j. `NEO4J_PASSWORD` nastav v prostředí shellu a `NEO4J_URI` nasměruj na svou testovací databázi nebo SSH tunel.
+
+```bash
+npm --prefix backend run test:graph
+```
+
+Testy přechodu UTC dne, závodu dvou instancí a opakování po selhání spouštěj nad čerstvou izolovanou databází s importovaným katalogem. Sada používá injektované časy 1.–3. prosince 2026, tato data proto nikdy netestuj proti produkčnímu grafu.
+
+```bash
+DAILY_TEST_NEO4J_URI=bolt://127.0.0.1:7687 npm --prefix backend run test:daily
+```
+
+Produkční E2E použije aktivní doménu a skutečné API. Test vytváří sdílené výzvy ve skutečné databázi.
+
+```bash
+PLAYWRIGHT_BASE_URL=https://crafting-challenge.vercel.app npm --prefix frontend run test:e2e -- --workers=1
 ```
 
 Úplný seznam obrázků ověříš proti skutečným ID v grafu z kořene repozitáře.
@@ -125,12 +288,13 @@ ssh apps-server-admin 'cd ~/minecraft-crafting-challenge && sudo -n docker compo
 
 ## Aktualizace backendu a zálohování
 
-Lokálně synchronizuj jen backendové zdroje a znovu sestav službu na VPS.
+Lokálně synchronizuj backendové zdroje a případné změny hlavního Compose souboru. Aktualizuj službu `backend` samostatně, aby Neo4j zůstala v provozu.
 
 ```bash
 rsync -a --exclude=node_modules --exclude=dist --exclude='.env*' \
   backend/ apps-server-admin:minecraft-crafting-challenge/backend/
-ssh apps-server-admin 'cd ~/minecraft-crafting-challenge && sudo -n docker compose up -d --build --no-deps backend'
+rsync -a docker-compose.yml apps-server-admin:minecraft-crafting-challenge/
+ssh apps-server-admin 'cd ~/minecraft-crafting-challenge && sudo -n docker compose up -d --wait --build --no-deps backend'
 curl -fsS https://130.61.226.64/api/health
 ```
 

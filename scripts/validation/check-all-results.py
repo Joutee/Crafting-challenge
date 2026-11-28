@@ -1,4 +1,4 @@
-"""Verify every result of the seeded Daily Challenge against the live API."""
+"""Verify every result of the current Daily Challenge against the live API."""
 import csv
 from collections import defaultdict
 import json
