@@ -27,11 +27,7 @@ Tématem jsou Minecraft recepty a jejich výroba v crafting tabulce.
 
 ## Aktuální obsah repozitáře
 
-- `items/` — PNG obrázky předmětů, například `minecraft_oak_planks.png`.
-- `mcmeta-1.21.4-data-json/` — Minecraft data pro verzi **1.21.4**,
-  potvrzenou souborem `version.json`.
-- `mcmeta-1.21.4-data-json/data/minecraft/recipe/` — JSON definice receptů.
-  Obsahují například `minecraft:crafting_shaped` a `minecraft:crafting_shapeless`.
+- `Minecraft_Crafting_Challenge_dokumentace.docx` — semestrální dokumentace.
 - Zdrojové recepty mohou odkazovat na konkrétní ID předmětu i na tag,
   například `#minecraft:planks`. Při práci s importem ověř skutečný formát
   a navazující tagy v dodaných datech.
@@ -44,7 +40,7 @@ Tématem jsou Minecraft recepty a jejich výroba v crafting tabulce.
   jsou v jejím `README.md`. Po aktivaci Python prostředí a instalaci
   `requirements.txt` se spouští `python data_transformation_scripts/run_pipeline.py`.
 - `data/raw/minecraft-1.21.4/` — pět původních stažených zdrojů, manifest
-  s SHA-256 a rozbalená data; kořenové původní podklady se nemění.
+  s SHA-256 a rozbalená data včetně zdrojových JSON receptů pro testy.
 - `data/processed/minecraft-1.21.4/` — sedm CSV a ikony všech 1385 předmětů.
   Graf obsahuje 932 shaped/shapeless receptů, 173 item tagů a 57 skupin
   explicitních alternativ. Patterny a komponenty zůstávají v JSON sloupcích.

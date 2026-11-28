@@ -2,8 +2,7 @@
 
 Pipeline stáhne přesně zadané zdroje, vytvoří sedm běžných CSV pro ruční import
 do Neo4j a vybere ikony pro celý registr předmětů. Nespouští aplikaci ani Neo4j
-a nepotřebuje přístupové údaje databáze. Existující kořenové `items/`
-a `mcmeta-1.21.4-data-json/` nemění ani nepoužívá jako neověřený náhradní zdroj.
+a nepotřebuje přístupové údaje databáze. Vstupy čte z `data/raw/minecraft-1.21.4/`.
 
 ## Instalace a spuštění
 

@@ -16,3 +16,10 @@ next-env.d.ts
 *.tsbuildinfo
 
 .vercel/
+
+# Původní pracovní kopie dat. Používané podklady jsou v data/raw/.
+/items/
+/mcmeta-1.21.4-data-json/
+/mcmeta-1.21.4-data-json.zip
+.~lock.*#
+~$*.docx

@@ -4,6 +4,8 @@ Denní a sdílené výzvy pro Minecraft Java Edition 1.21.4. Hráč má sedm neo
 
 **Produkce** · [Hra na Vercelu](https://crafting-challenge.vercel.app) · [Stav HTTPS API na VPS](https://130.61.226.64/api/health)
 
+**Semestrální práce** · [Dokumentace projektu (DOCX)](Minecraft_Crafting_Challenge_dokumentace.docx) · [Datová pipeline](data_transformation_scripts/README.md) · [Návod k importu CSV do Neo4j](data/reports/minecraft-1.21.4/import_guide.md)
+
 | Stránka | Použití |
 | --- | --- |
 | `/` | Rovnou otevře Daily Challenge. Horní lišta umožňuje hrát denní výzvu, vytvořit vlastní nebo se připojit kódem. |
@@ -232,7 +234,7 @@ sudo -n docker compose exec -T backend npm run validate
 
 Validace kontroluje 1 385 předmětů, 932 receptů včetně `sourceJson`, 230 skupin a 4 781 původních vztahů katalogu. Každý recept projde kontrolou shody množství a výstupu mezi grafem a `sourceJson`. Denní výzvy lze ověřit přes `daily:check` nebo pomocí Cypher dotazů výše.
 
-Při čistě lokálním vývoji použij stejný Compose v kořeni repozitáře. Vytvoř `.env` z `.env.example`, nastav vlastní `NEO4J_PASSWORD` a do prázdného lokálního volume obnov kompatibilní vývojový dump. Pro obnovu a schéma použij výše uvedené příkazy bez `ssh` a `sudo -n`, pokud místní Docker funguje pod tvým účtem. Poté nastav `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18353` ve frontendové konfiguraci.
+Při čistě lokálním vývoji použij stejný Compose v kořeni repozitáře. Vytvoř `.env` z `.env.example` a nastav vlastní `NEO4J_PASSWORD`. Pro čistou databázi spusť `docker compose up -d --wait neo4j` a načti sedm CSV z repozitáře podle [návodu k importu](data/reports/minecraft-1.21.4/import_guide.md). Pokud už máš kompatibilní vývojový dump, můžeš jej obnovit do prázdného volume podle postupu výše. Po načtení dat spusť `docker compose up -d --build --wait backend` a nastav `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18353` ve frontendové konfiguraci.
 
 ## Ikony a testy
 

@@ -11,7 +11,7 @@ const input = (id: string, quantity: number, members = [id]) =>
 
 function fixture(id: string, requirements: GraphRecipe['requirements'], tags = new Map<string, string[]>()) {
   const sourceJson = readFileSync(new URL(
-    `../../mcmeta-1.21.4-data-json/data/minecraft/recipe/${id}.json`, import.meta.url,
+    `../../data/raw/minecraft-1.21.4/mcmeta/mcmeta-1.21.4-data-json/data/minecraft/recipe/${id}.json`, import.meta.url,
   ), 'utf8');
   const source = JSON.parse(sourceJson);
   return compileRecipe({
