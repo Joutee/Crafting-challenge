@@ -1,0 +1,16 @@
+https://130.61.226.64 {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy 172.21.0.1:18353
+	}
+	handle {
+		respond 404
+	}
+}
