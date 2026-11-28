@@ -1,5 +1,7 @@
 # Příprava Minecraft 1.21.4 — implementační plán
 
+Historický plán první datové přípravy. Aktuální schéma s `REQUIRES.positions` popisuje [README](README.md).
+
 Specifikace: zadání uživatele v této relaci a kořenový `AGENTS.md`.
 Implementace probíhá přímo v dodaném pracovním adresáři, bez commitů a bez
 zásahů do existujících dat uživatele. Výstupem jsou soubory, nikoli běžící DB.

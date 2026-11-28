@@ -33,7 +33,7 @@ test('generate, preview and invalid creation leave Neo4j untouched', async () =>
   assert.deepEqual(await customCounts(), before);
 });
 
-test('a zero-result challenge commits seven ordered offers and a collision keeps that node intact', async () => {
+test('a zero-result challenge commits seven distinct offers and a collision keeps that node intact', async () => {
   const before = await customCounts();
   const response = await post('', { items: discs });
   assert.equal(response.status, 201);
@@ -44,7 +44,7 @@ test('a zero-result challenge commits seven ordered offers and a collision keeps
 
   const { records } = await driver.executeQuery(`
     MATCH (:Challenge {id: $id, type: 'custom'})-[offer:OFFERS]->(item:Item)
-    RETURN offer.slot AS slot, item.id AS id ORDER BY slot
+    RETURN item.id AS id, properties(offer) AS properties ORDER BY id
   `, { id }, database);
-  assert.deepEqual(records.map(record => record.toObject()), discs.map((id, slot) => ({ slot, id })));
+  assert.deepEqual(records.map(record => record.toObject()), discs.toSorted().map(id => ({ id, properties: {} })));
 });

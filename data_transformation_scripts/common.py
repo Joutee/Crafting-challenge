@@ -18,11 +18,11 @@ SOURCES = {
 }
 SCHEMAS = {
     "items.csv": ["id", "name", "stackSize", "iconPath", "minecraftVersion"],
-    "recipes.csv": ["id", "type", "category", "recipeGroup", "minecraftVersion", "sourcePath", "sourceJson"],
-    "ingredient_groups.csv": ["id", "kind", "sourceTag", "memberCount"],
-    "recipe_item_inputs.csv": ["recipeId", "itemId", "quantity"],
-    "recipe_group_inputs.csv": ["recipeId", "groupId", "quantity"],
-    "recipe_outputs.csv": ["recipeId", "itemId", "quantity", "componentsJson"],
+    "recipes.csv": ["id", "shaped", "minecraftVersion"],
+    "ingredient_groups.csv": ["id", "kind"],
+    "recipe_item_inputs.csv": ["recipeId", "itemId", "quantity", "positions"],
+    "recipe_group_inputs.csv": ["recipeId", "groupId", "quantity", "positions"],
+    "recipe_outputs.csv": ["recipeId", "itemId", "quantity"],
     "group_members.csv": ["groupId", "itemId"],
     "skipped_recipes.csv": ["id", "sourcePath", "type", "reason"],
 }

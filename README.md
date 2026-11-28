@@ -48,12 +48,12 @@ VPS projekt je v `~/minecraft-crafting-challenge`. Docker Compose spravuje backe
 | Metoda a cesta | Výsledek |
 | --- | --- |
 | `GET /api/health` | Stav API a spojení s Neo4j. Při výpadku databáze vrací 503. |
-| `GET /api/challenges/daily` | Vyhledá nebo vytvoří výzvu pro aktuální UTC den. Vrací `daily-YYYY-MM-DD`, datum, sedm položek se sloty 0–6, `totalResults` (také jako `maxDiscoverable`) a `hints` s ikonami unikátních výsledků. Odpověď má `Cache-Control: no-store`. |
+| `GET /api/challenges/daily` | Vyhledá nebo vytvoří výzvu pro aktuální UTC den. Vrací `daily-YYYY-MM-DD`, datum, sedm položek seřazených podle `Item.id`, `totalResults` (také jako `maxDiscoverable`) a `hints` s ikonami unikátních výsledků. Odpověď má `Cache-Control: no-store`. |
 | `GET /api/items/search?q=...` | Vrací `items` s ID, názvem a cestou k ikoně. Hledá podle názvu nebo ID bez ohledu na velikost písmen. Limit je 40 položek. |
 | `POST /api/challenges/generate` | Vrací `items` a `totalResults`. Volitelné `exclude` obsahuje sedm ID předchozího návrhu pro reroll. Pouze čtení. |
 | `POST /api/challenges/preview` | Přijímá `{ items: string[] }` a pro sedm existujících unikátních ID vrací `totalResults`. Pouze čtení. |
 | `POST /api/challenges` | Přijímá stejná pole jako preview a vrací HTTP 201 s `id`, `type`, `shareCode` a `shareUrl`. |
-| `GET /api/challenges/:code` | Vrací vlastní výzvu s typem, názvem, sedmi položkami podle slotů, `totalResults` a nápovědami. Chybějící nebo neplatný kód vrací 404. |
+| `GET /api/challenges/:code` | Vrací vlastní výzvu s typem, názvem, sedmi položkami seřazenými podle `Item.id`, `totalResults` a nápovědami. Chybějící nebo neplatný kód vrací 404. |
 | `POST /api/crafting/check` | Přijímá `challengeId` a devět slotů `grid` v pořadí po řádcích. Vrací `valid`, `recipeId` a `result` s ID, názvem, počtem a cestou k ikoně. |
 
 Prázdný slot je `null`. Chybná struktura žádosti vrací 400, neznámé ID výzvy 404. Syntakticky platné ID mimo nabídku výzvy nebo mřížka bez shody vrací `valid: false`.
@@ -61,18 +61,24 @@ Prázdný slot je `null`. Chybná struktura žádosti vrací 400, neznámé ID v
 ## Graf a vyhodnocení receptů
 
 ```text
-(Challenge)-[:OFFERS {slot}]->(Item)
-(Recipe)-[:REQUIRES {quantity}]->(Item)
-(Recipe)-[:REQUIRES {quantity}]->(IngredientGroup)
-(Recipe)-[:PRODUCES {quantity, componentsJson}]->(Item)
+(Challenge)-[:OFFERS]->(Item)
+(Recipe)-[:REQUIRES {quantity, positions}]->(Item)
+(Recipe)-[:REQUIRES {quantity, positions}]->(IngredientGroup)
+(Recipe)-[:PRODUCES {quantity}]->(Item)
 (IngredientGroup)-[:ALLOWS]->(Item)
 ```
 
-Omezení unikátnosti `Challenge.id` backend ověří při startu pomocí `CREATE CONSTRAINT … IF NOT EXISTS`. Vlastní výzva dostane 16znakový URL-safe kód z 96 kryptograficky náhodných bitů. Při kolizi backend zkusí nový kód. Jedna transakce najde sedm existujících různých uzlů `Item`, vytvoří výzvu typu `custom` s časem vytvoření a uloží i ověří sedm vazeb `OFFERS` se sloty 0–6. Produkční Neo4j má navíc omezení unikátnosti `(type, date)`. Datumy denních výzev mají databázový typ `date` a vlastní výzvy se ukládají bez data.
+Uzel `Recipe` ukládá `id`, `shaped` a `minecraftVersion`. Hodnota `shaped = true` označuje recept s pevným tvarem, `false` recept bez pevného tvaru.
+
+Uzel `IngredientGroup` ukládá `id` a `kind` (`tag` nebo `alternatives`). Jeho členy i jejich počet určuje sada vazeb `ALLOWS`.
+
+Vazba `REQUIRES` má vždy `quantity`. U receptu s pevným tvarem nese také `positions`, seznam indexů v mřížce o třech sloupcích. Index je `3 × řádek + sloupec` od levého horního rohu nejmenšího obdélníku kolem obsazených políček. Pro čtyři prkna pracovního stolu tedy stačí jediná vazba s `quantity: 4` a `positions: [0, 1, 3, 4]`. U receptu bez pevného tvaru se pozice vynechávají.
+
+Omezení unikátnosti `Challenge.id` backend ověří při startu pomocí `CREATE CONSTRAINT … IF NOT EXISTS`. Vlastní výzva dostane 16znakový URL-safe kód z 96 kryptograficky náhodných bitů. Při kolizi backend zkusí nový kód. Jedna transakce najde sedm existujících různých uzlů `Item`, vytvoří výzvu typu `custom` s časem vytvoření a uloží i ověří sedm vazeb `OFFERS` bez vlastností. Produkční Neo4j má navíc omezení unikátnosti `(type, date)`. Datumy denních výzev mají databázový typ `date` a vlastní výzvy se ukládají bez data.
 
 Parametrizované Cypher dotazy v [graph.ts](backend/src/repositories/graph.ts) čtou nabídku přes `OFFERS`, ingredience přes `REQUIRES`, členy skupin přes `ALLOWS` a výstupy přes `PRODUCES`. Fastify sdílí tentýž zkompilovaný katalog pro hru, náhled a generátor. Při dalším požadavku po 60 sekundách se katalog obnoví z grafu. Při kontrole mřížky se nejdřív ověří příslušnost surovin k výzvě a počet obsazených slotů.
 
-Backend spáruje položky, tagy a explicitní alternativy z `Recipe.sourceJson` s požadavky v grafu a ověří množství. Shaped recepty porovnává nad ohraničujícím obdélníkem neprázdných slotů, v původní i horizontálně zrcadlené orientaci. Vnitřní prázdná políčka musí zůstat prázdná. U shapeless receptů musí každý požadavek obsadit vlastní slot, i když mají skupiny společné členy. Při více shodách je výběr stabilní podle ID receptu.
+Backend sestaví vzor z pozic na vazbách a pro každé políčko načte povolené předměty. Ověří rozsah, jedinečnost pozic i shodu jejich počtu s množstvím. Shaped recepty porovnává nad ohraničujícím obdélníkem neprázdných slotů, v původní i horizontálně zrcadlené orientaci. Vnitřní prázdná políčka musí zůstat prázdná. U shapeless receptů musí každý požadavek obsadit vlastní slot, i když mají skupiny společné členy. Při více shodách je výběr stabilní podle ID receptu.
 
 [Výpočet dostupných výsledků](backend/src/crafting/recipes.ts) sestavuje množinu dosažitelných ID výsledků. Každou nabídnutou ingredienci lze použít opakovaně. Každý recept musí mít vhodnou nabídnutou položku pro každý obsazený slot, včetně alternativ. Opakované výstupní ID se počítá jednou. Výsledky se mezi ingredience nepřidávají.
 
@@ -105,12 +111,12 @@ MATCH (c:Challenge {id: 'daily-' + $date, type: 'daily', date: date($date)})
 RETURN c.id AS id, c.date AS date, c.createdAt AS createdAt;
 ```
 
-Načtení nabídky denní výzvy ve správném pořadí.
+Načtení nabídky denní výzvy seřazené podle ID předmětů.
 
 ```cypher
-MATCH (:Challenge {id: 'daily-' + $date, type: 'daily'})-[r:OFFERS]->(item:Item)
-RETURN r.slot AS slot, item.id AS id, item.name AS name
-ORDER BY slot;
+MATCH (:Challenge {id: 'daily-' + $date, type: 'daily'})-[:OFFERS]->(item:Item)
+RETURN item.id AS id, item.name AS name
+ORDER BY id;
 ```
 
 Pro den, kdy výzva vznikla, očekávej `dailyCount = 1`.
@@ -121,36 +127,34 @@ RETURN count(c) AS dailyCount;
 ```
 
 
-Vytvoření s připravenými parametry `$id` (nový bezpečný kód) a `$ids` (sedm různých ID v požadovaném pořadí). Použij v zapisovací transakci a potvrď ji až po vrácení `offerCount = 7`.
+Vytvoření s připravenými parametry `$id` (nový bezpečný kód) a `$ids` (sedm různých ID předmětů). Použij v zapisovací transakci a potvrď ji až po vrácení `offerCount = 7`.
 
 ```cypher
-UNWIND range(0, size($ids) - 1) AS slot
-MATCH (item:Item {id: $ids[slot]})
-WITH collect({slot: slot, item: item}) AS offers, count(DISTINCT item) AS distinctItems
+UNWIND $ids AS itemId
+MATCH (item:Item {id: itemId})
+WITH collect(item) AS offers, count(DISTINCT item) AS distinctItems
 WHERE size(offers) = 7 AND distinctItems = 7
 CREATE (c:Challenge {id: $id, type: 'custom',
   title: 'Custom Crafting Challenge', createdAt: datetime()})
 WITH c, offers
-UNWIND offers AS offer
-WITH c, offer.slot AS slot, offer.item AS item
-CREATE (c)-[r:OFFERS {slot: slot}]->(item)
+UNWIND offers AS item
+CREATE (c)-[r:OFFERS]->(item)
 RETURN c.id AS id, count(r) AS offerCount;
 ```
 
 Načtení výzvy a její nabídky podle kódu `$id`.
 
 ```cypher
-MATCH (c:Challenge {id: $id})-[r:OFFERS]->(item:Item)
-WITH c, r, item ORDER BY r.slot
+MATCH (c:Challenge {id: $id})-[:OFFERS]->(item:Item)
+WITH c, item ORDER BY item.id
 RETURN c.id AS id, c.type AS type, c.title AS title,
-  collect(item { .id, .name, .iconPath, slot: r.slot }) AS items;
+  collect(item { .id, .name, .iconPath }) AS items;
 ```
 
-Předvýběr crafting receptů pro nabídku `$ids`. Backend následně použije `sourceJson` pro rozmístění a při hraní ověří konkrétní mřížku.
+Předvýběr crafting receptů pro nabídku `$ids`. Při hraní pak backend ověří konkrétní mřížku podle pozic na vazbách `REQUIRES`.
 
 ```cypher
 MATCH (recipe:Recipe)-[output:PRODUCES]->(result:Item)
-WHERE recipe.type IN ['minecraft:crafting_shaped', 'minecraft:crafting_shapeless']
 MATCH (recipe)-[need:REQUIRES]->(ingredient)
 OPTIONAL MATCH (ingredient:IngredientGroup)-[:ALLOWS]->(member:Item)
 WITH recipe, output, result, need, ingredient, collect(member.id) AS alternatives
@@ -232,7 +236,9 @@ sudo -n docker compose up -d --build --wait
 sudo -n docker compose exec -T backend npm run validate
 ```
 
-Validace kontroluje 1 385 předmětů, 932 receptů včetně `sourceJson`, 230 skupin a 4 781 původních vztahů katalogu. Každý recept projde kontrolou shody množství a výstupu mezi grafem a `sourceJson`. Denní výzvy lze ověřit přes `daily:check` nebo pomocí Cypher dotazů výše.
+Při obnově skript spustí `migrate:positions` nad obnovenou databází. Na uzlech `Recipe` převede původní `type` na boolean `shaped` a odstraní `type`, `category`, `recipeGroup` a `sourcePath`. U starších receptů porovná typ, vstupní vazby, množství a výstup s uloženým JSONem. V jedné transakci nastaví `positions` a odstraní `Recipe.sourceJson`. Také odstraní staré vlastnosti `sourceTag` a `memberCount` ze skupin, `componentsJson` z výstupních vazeb a `slot` z nabídek uložených výzev. Tato část migrace funguje i u dříve převedených receptů. Pokud narazí na nesoulad, transakce se vrátí zpět. Po převodu skript ověří celý katalog. Pokud obnova skončí chybou až po načtení dumpu, oprav příčinu a samostatně zopakuj příkazy pro migraci a validaci z oddílu o aktualizaci backendu.
+
+Validace kontroluje 1 385 předmětů, 932 receptů (655 s pevným tvarem a 277 bez něj), 230 skupin a 4 781 vztahů katalogu. Z vazeb všech receptů sestaví katalog a zkontroluje rozložení i množství. Denní výzvy lze ověřit přes `daily:check` nebo pomocí Cypher dotazů výše.
 
 Při čistě lokálním vývoji použij stejný Compose v kořeni repozitáře. Vytvoř `.env` z `.env.example` a nastav vlastní `NEO4J_PASSWORD`. Pro čistou databázi spusť `docker compose up -d --wait neo4j` a načti sedm CSV z repozitáře podle [návodu k importu](data/reports/minecraft-1.21.4/import_guide.md). Pokud už máš kompatibilní vývojový dump, můžeš jej obnovit do prázdného volume podle postupu výše. Po načtení dat spusť `docker compose up -d --build --wait backend` a nastav `NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18353` ve frontendové konfiguraci.
 
@@ -263,7 +269,7 @@ Souběžná vytvoření, restart a obnovení kvóty o půlnoci ověříš nad iz
 QUOTA_TEST_NEO4J_URI=bolt://127.0.0.1:7687 npm --prefix backend run test:quota
 ```
 
-Přímý integrační test zapisovací transakce, přesného počtu a pořadí vazeb i chování při kolizi spusť s přístupem k vývojové Neo4j. `NEO4J_PASSWORD` nastav v prostředí shellu a `NEO4J_URI` nasměruj na svou testovací databázi nebo SSH tunel.
+Přímý integrační test zapisovací transakce, počtu nabízených předmětů a vlastností vazeb i chování při kolizi spusť s přístupem k vývojové Neo4j. `NEO4J_PASSWORD` nastav v prostředí shellu a `NEO4J_URI` nasměruj na svou testovací databázi nebo SSH tunel.
 
 ```bash
 npm --prefix backend run test:graph
@@ -290,7 +296,17 @@ ssh apps-server-admin 'cd ~/minecraft-crafting-challenge && sudo -n docker compo
 
 ## Aktualizace backendu a zálohování
 
-Lokálně synchronizuj backendové zdroje a případné změny hlavního Compose souboru. Aktualizuj službu `backend` samostatně, aby Neo4j zůstala v provozu.
+Při migraci starší databáze nejprve připrav zálohu podle příkazu níže a nahraj aktuální zdroje backendu. V projektovém adresáři zastav původní API, proveď migraci a spusť novou verzi. Obnova z dumpu používá stejný migrační příkaz. Výzvy i počítadla zůstávají v původním volume.
+
+```bash
+sudo -n docker compose build backend
+sudo -n docker compose stop backend
+sudo -n docker compose run --rm --no-deps -T backend npm run migrate:positions
+sudo -n docker compose run --rm --no-deps -T backend npm run validate
+sudo -n docker compose up -d --wait --no-deps backend
+```
+
+Při dalších aktualizacích lokálně synchronizuj backendové zdroje a případné změny hlavního Compose souboru. Aktualizuj službu `backend` samostatně, aby Neo4j zůstala v provozu.
 
 ```bash
 rsync -a --exclude=node_modules --exclude=dist --exclude='.env*' \

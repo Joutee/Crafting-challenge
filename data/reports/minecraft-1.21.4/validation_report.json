@@ -19,7 +19,7 @@
     "alternativeGroups": 57,
     "tagMemberships": 1602,
     "alternativeMemberships": 741,
-    "suspiciousStewComponentRecipes": 16,
+    "suspiciousStewRecipes": 16,
     "icons": 1385
   },
   "expectedCounts": {
@@ -59,12 +59,8 @@
         "rows": 932,
         "header": [
           "id",
-          "type",
-          "category",
-          "recipeGroup",
-          "minecraftVersion",
-          "sourcePath",
-          "sourceJson"
+          "shaped",
+          "minecraftVersion"
         ]
       }
     },
@@ -80,9 +76,7 @@
         "rows": 230,
         "header": [
           "id",
-          "kind",
-          "sourceTag",
-          "memberCount"
+          "kind"
         ]
       }
     },
@@ -99,7 +93,8 @@
         "header": [
           "recipeId",
           "itemId",
-          "quantity"
+          "quantity",
+          "positions"
         ]
       }
     },
@@ -116,7 +111,8 @@
         "header": [
           "recipeId",
           "groupId",
-          "quantity"
+          "quantity",
+          "positions"
         ]
       }
     },
@@ -133,8 +129,7 @@
         "header": [
           "recipeId",
           "itemId",
-          "quantity",
-          "componentsJson"
+          "quantity"
         ]
       }
     },
@@ -227,7 +222,7 @@
       "details": null
     },
     {
-      "name": "Graph endpoints, quantities and group memberCount",
+      "name": "Graph endpoints, quantities and group kinds",
       "success": true,
       "details": {
         "relationshipEndpoints": "labels and IDs verified",
@@ -235,13 +230,13 @@
       }
     },
     {
-      "name": "Independent source comparison (catalog, tags, recipes, JSON, components)",
+      "name": "Independent source comparison (catalog, tags, recipes, positions, outputs)",
       "success": true,
       "details": {
         "catalogRegistryEqual": true,
         "tagsFullyResolved": true,
         "allSupportedRecipesPreserved": true,
-        "allInputsAndComponentsEqualSource": true,
+        "allInputsAndOutputsEqualSource": true,
         "sourceRecipes": 1370,
         "shapedRecipes": 655,
         "shapelessRecipes": 277,

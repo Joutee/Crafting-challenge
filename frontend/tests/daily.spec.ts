@@ -13,7 +13,8 @@ function daily(date: string, items = sample): Challenge {
 
 test('shows UTC rollover without replacing the old game and loads separate progress on demand', async ({ page }) => {
   const old = daily('2026-12-01');
-  const next = daily('2026-12-02', sample.slice().reverse());
+  const next = daily('2026-12-02', [...sample.slice(1),
+    { id: 'minecraft:birch_planks', name: 'Birch Planks', iconPath: '/icons/minecraft_birch_planks.png' }]);
   await page.clock.install({ time: new Date('2026-12-01T23:59:50Z') });
   await page.addInitScript(({ id, item }) => {
     localStorage.setItem(`crafting-challenge:${id}`, JSON.stringify([item]));
@@ -28,9 +29,9 @@ test('shows UTC rollover without replacing the old game and loads separate progr
   });
 
   await page.goto('/daily');
-  const ingredients = page.getByRole('group', { name: 'Available ingredients' }).getByRole('button');
+  const ingredients = page.getByRole('group', { name: 'Available ingredients' });
   await expect(page.getByLabel('Discovered 1 of 7')).toBeVisible();
-  await expect(ingredients.first()).toHaveAccessibleName('Oak Planks');
+  await expect(ingredients.getByRole('button', { name: 'Oak Planks', exact: true })).toBeVisible();
   await expect(page.locator('.game-heading')).not.toContainText(/December|2026|UTC/);
 
   const initialRequests = requests;
@@ -38,7 +39,7 @@ test('shows UTC rollover without replacing the old game and loads separate progr
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByText('New Daily Challenge available', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Discovered 1 of 7')).toBeVisible();
-  await expect(ingredients.first()).toHaveAccessibleName('Oak Planks');
+  await expect(ingredients.getByRole('button', { name: 'Oak Planks', exact: true })).toBeVisible();
   expect(requests).toBe(initialRequests);
 
   const load = page.getByRole('button', { name: 'Load new challenge' });
@@ -48,7 +49,8 @@ test('shows UTC rollover without replacing the old game and loads separate progr
   await expect(page.getByLabel('Discovered 1 of 7')).toBeVisible();
   response = 'next';
   await load.click();
-  await expect(ingredients.first()).toHaveAccessibleName('Redstone Dust');
+  await expect(ingredients.getByRole('button', { name: 'Birch Planks', exact: true })).toBeVisible();
+  await expect(ingredients.getByRole('button', { name: 'Oak Planks', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Discovered 0 of 7')).toBeVisible();
   await expect(page.getByText('New Daily Challenge available', { exact: true })).toBeHidden();
   expect(await page.evaluate(id => JSON.parse(localStorage.getItem(`crafting-challenge:${id}`)!).length, old.id)).toBe(1);

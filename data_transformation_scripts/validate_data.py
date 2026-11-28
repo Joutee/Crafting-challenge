@@ -20,14 +20,6 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def comparison_json(value):
-    """Ignore object key order while preserving arrays and scalar JSON types.
-
-    Python equality would incorrectly treat true == 1 and 60.0 == 60.
-    """
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
-
-
 def read_csv(path):
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, strict=True)
@@ -107,16 +99,21 @@ def reference_recipes(sources, tags, items):
         if recipe["type"] not in SUPPORTED:
             continue
         if recipe["type"] == "minecraft:crafting_shaped":
-            ingredients = [recipe["key"][symbol] for row in recipe["pattern"] for symbol in row if symbol != " "]
+            rows = recipe["pattern"]
+            first_row = next(y for y, row in enumerate(rows) if row.strip(" "))
+            first_col = min(len(row) - len(row.lstrip(" ")) for row in rows if row.strip(" "))
+            ingredients = [(recipe["key"][symbol], 3 * y + x)
+                           for y, row in enumerate(rows[first_row:])
+                           for x, symbol in enumerate(row[first_col:]) if symbol != " "]
         else:
-            ingredients = recipe["ingredients"]
-        for ingredient in ingredients:
+            ingredients = [(ingredient, None) for ingredient in recipe["ingredients"]]
+        for ingredient, slot in ingredients:
             kind, destination = target(ingredient)
             edges = item_inputs if kind == "item" else group_inputs
             edge = identifier, destination
-            edges[edge] = edges.get(edge, 0) + 1
+            edges.setdefault(edge, []).append(slot)
         result = recipe["result"]
-        outputs[(identifier, item_id(result["id"]))] = (result.get("count", 1), result.get("components", {}))
+        outputs[(identifier, item_id(result["id"]))] = result.get("count", 1)
     return item_inputs, group_inputs, outputs, generated
 
 
@@ -174,16 +171,12 @@ def validate(root=ROOT):
                     require(re.fullmatch(r"[1-9][0-9]*", row["quantity"]), f"{filename}: invalid quantity {row}")
         for row in tables["items.csv"]:
             require(re.fullmatch(r"[1-9][0-9]*", row["stackSize"]), f"Invalid stackSize: {row}")
-        actual_members = Counter(row["groupId"] for row in tables["group_members.csv"])
         for row in tables["ingredient_groups.csv"]:
-            require(re.fullmatch(r"0|[1-9][0-9]*", row["memberCount"]), f"Invalid memberCount: {row}")
-            require(int(row["memberCount"]) == actual_members[row["id"]], f"Incorrect memberCount: {row}")
             require(row["kind"] in {"tag", "alternatives"}, f"Invalid group kind: {row}")
-            require(row["sourceTag"] == (row["id"] if row["kind"] == "tag" else ""), f"Invalid sourceTag: {row}")
         return {"relationshipEndpoints": "labels and IDs verified", "quantities": "positive integers"}
 
     if len(tables) == len(SCHEMAS):
-        check("Graph endpoints, quantities and group memberCount", validate_graph)
+        check("Graph endpoints, quantities and group kinds", validate_graph)
 
     def validate_sources():
         version = load_json(mcmeta_root(raw) / "version.json")
@@ -205,15 +198,13 @@ def validate(root=ROOT):
         sources = source_definitions(raw, "recipe")
         definitions = source_definitions(raw, "tags/item")
         tags = reference_tags(definitions, set(catalog_ids))
-        imported = {identifier: (path, recipe) for identifier, (path, recipe) in sources.items() if recipe["type"] in SUPPORTED}
+        imported = {identifier: recipe for identifier, (_, recipe) in sources.items() if recipe["type"] in SUPPORTED}
         require(set(imported) == {row["id"] for row in tables["recipes.csv"]}, "Supported recipe set differs from source")
         for row in tables["recipes.csv"]:
-            path, recipe = imported[row["id"]]
-            require(comparison_json(json.loads(row["sourceJson"])) == comparison_json(recipe),
-                    f"{row['id']}: sourceJson differs (including arrays/pattern and scalar types)")
-            require((row["type"], row["category"], row["recipeGroup"], row["minecraftVersion"], row["sourcePath"]) ==
-                    (recipe["type"], recipe.get("category", ""), recipe.get("group", ""), VERSION, path),
-                    f"{row['id']}: incorrect recipe metadata")
+            source_type = imported[row["id"]]["type"]
+            expected_shaped = "true" if source_type == "minecraft:crafting_shaped" else "false"
+            require(row["shaped"] == expected_shaped and row["minecraftVersion"] == VERSION,
+                    f"{row['id']}: incorrect shaped flag or Minecraft version")
         skipped = {identifier: (path, recipe["type"]) for identifier, (path, recipe) in sources.items() if recipe["type"] not in SUPPORTED}
         require({row["id"]: (row["sourcePath"], row["type"]) for row in tables["skipped_recipes.csv"]} == skipped,
                 "Skipped recipe IDs, paths or exact types differ from source")
@@ -221,39 +212,40 @@ def validate(root=ROOT):
         reference_item, reference_group, reference_output, generated = reference_recipes(sources, tags, set(catalog_ids))
         for filename, field, expected in (("recipe_item_inputs.csv", "itemId", reference_item),
                                           ("recipe_group_inputs.csv", "groupId", reference_group)):
-            actual = {(row["recipeId"], row[field]): int(row["quantity"]) for row in tables[filename]}
-            require(actual == expected, f"{filename}: ingredient targets/quantities differ from source positions")
-        actual_outputs = {(row["recipeId"], row["itemId"]): (int(row["quantity"]), comparison_json(json.loads(row["componentsJson"])))
+            actual = {(row["recipeId"], row[field]): (int(row["quantity"]), row["positions"])
+                      for row in tables[filename]}
+            require(actual.keys() == expected.keys(), f"{filename}: ingredient targets differ from source")
+            for edge, slots in expected.items():
+                positions = ";".join(str(slot) for slot in slots if slot is not None)
+                require(actual[edge] == (len(slots), positions),
+                        f"{filename}: {edge} quantity or positions differ from source")
+        actual_outputs = {(row["recipeId"], row["itemId"]): int(row["quantity"])
                           for row in tables["recipe_outputs.csv"]}
-        expected_outputs = {key: (quantity, comparison_json(components))
-                            for key, (quantity, components) in reference_output.items()}
-        require(actual_outputs == expected_outputs, "Recipe output IDs/counts/components differ from original result")
-        expected_groups = {identifier: ("tag", identifier, len(members)) for identifier, members in tags.items()}
-        expected_groups.update({identifier: ("alternatives", "", len(members)) for identifier, members in generated.items()})
-        require({row["id"]: (row["kind"], row["sourceTag"], int(row["memberCount"]))
-                 for row in tables["ingredient_groups.csv"]} == expected_groups, "Group definitions differ from original tags/alternatives")
+        require(actual_outputs == reference_output, "Recipe output IDs/counts differ from original result")
+        expected_groups = dict.fromkeys(tags, "tag") | dict.fromkeys(generated, "alternatives")
+        require({row["id"]: row["kind"] for row in tables["ingredient_groups.csv"]} == expected_groups,
+                "Group definitions differ from original tags/alternatives")
         expected_members = {(group, member) for group, members in (tags | generated).items() for member in members}
         require({(row["groupId"], row["itemId"]) for row in tables["group_members.csv"]} == expected_members,
                 "Group members differ from independently flattened source")
-        counts = {"sourceRecipes": len(sources), "shapedRecipes": sum(r["type"] == "minecraft:crafting_shaped" for _, r in imported.values()),
-                  "shapelessRecipes": sum(r["type"] == "minecraft:crafting_shapeless" for _, r in imported.values()),
+        counts = {"sourceRecipes": len(sources), "shapedRecipes": sum(row["shaped"] == "true" for row in tables["recipes.csv"]),
+                  "shapelessRecipes": sum(row["shaped"] == "false" for row in tables["recipes.csv"]),
                   "tagGroups": len(tags), "alternativeGroups": len(generated),
                   "tagMemberships": sum(map(len, tags.values())), "alternativeMemberships": sum(map(len, generated.values()))}
         report["counts"].update(counts)
         expected = {"sourceRecipes": 1370, "shapedRecipes": 655, "shapelessRecipes": 277,
                     "tagGroups": 173, "alternativeGroups": 57, "tagMemberships": 1602, "alternativeMemberships": 741}
         require(counts == expected, f"Detailed counts differ: actual={counts}, expected={expected}")
-        stew = sorted(identifier for identifier, (_, recipe) in imported.items()
-                      if recipe["result"]["id"] == "minecraft:suspicious_stew" and "components" in recipe["result"])
-        require(len(stew) == 16, f"Expected 16 suspicious stew component recipes, got {len(stew)}")
-        report["counts"]["suspiciousStewComponentRecipes"] = len(stew)
+        stew = sorted(recipe_id for recipe_id, item in actual_outputs if item == "minecraft:suspicious_stew")
+        require(len(stew) == 16, f"Expected 16 suspicious stew recipes, got {len(stew)}")
+        report["counts"]["suspiciousStewRecipes"] = len(stew)
         report["suspiciousStewRecipes"] = stew
         report["skippedTypes"] = dict(sorted(Counter(row["type"] for row in tables["skipped_recipes.csv"]).items()))
         return {"catalogRegistryEqual": True, "tagsFullyResolved": True,
-                "allSupportedRecipesPreserved": True, "allInputsAndComponentsEqualSource": True, **counts}
+                "allSupportedRecipesPreserved": True, "allInputsAndOutputsEqualSource": True, **counts}
 
     if raw_ok and len(tables) == len(SCHEMAS):
-        check("Independent source comparison (catalog, tags, recipes, JSON, components)", validate_sources)
+        check("Independent source comparison (catalog, tags, recipes, positions, outputs)", validate_sources)
 
     def validate_examples():
         item_inputs = defaultdict(dict)

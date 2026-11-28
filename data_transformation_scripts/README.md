@@ -60,13 +60,21 @@ SHA-256 a velikost v bytech. Časy prvního stažení se při použití cache ne
 - Primární klíč je namespaced textové ID. `iron_ingot` se normalizuje na
   `minecraft:iron_ingot`; číselné katalogové `id` se pro spojování nepoužívá.
 - ID receptu vzniká z cesty pod `recipe/`, bez `.json`, s namespace;
-  podadresáře se zachovají. Není odvozené od výsledku receptu.
+  podadresáře se zachovají. Například `minecraft:crafting_table` odpovídá
+  souboru `data/minecraft/recipe/crafting_table.json` v archivu mcmeta.
+  `recipes.csv` obsahuje `id`, `shaped` a `minecraftVersion`. Hodnota `true`
+  označuje recept s pevným tvarem, `false` recept bez pevného tvaru.
 - Pro shaped se počítá každý neprázdný znak patternu, pro shapeless každá
   položka vnějšího seznamu. Výsledné vstupy se agregují podle receptu a cíle.
-  Mezery i pole typu array zůstávají ve `sourceJson` beze změny významu a pořadí.
+  U shaped se vzor zarovná k hornímu a levému okraji a každá vazba `REQUIRES`
+  dostane pozice své ingredience číslované od 0 po řádcích mřížky 3 × 3.
+  Sloupec `positions` používá středník, například `0;1;3;4` u pracovního stolu.
+  V Neo4j se načte jako seznam celých čísel. U shapeless je tento sloupec prázdný.
 - Řetězec předmětu míří na `Item`, řetězec `#tag` na `IngredientGroup`.
   Skutečný formát 1.21.4 je string nebo vnitřní seznam stringů; starší
   ingredience `{"item": ...}` / `{"tag": ...}` se nepřijímají.
+- Skupina má vlastnosti `id` a `kind`. U druhu `tag` je `id` identifikátor tagu.
+  Seznam i počet členů vychází z vazeb `ALLOWS` v `group_members.csv`.
 - Všech 173 item tagů se rekurzivně zploští a deduplikuje. Chybějící
   item/tag reference a cykly jsou chyby. Různé tagy se nikdy neslučují.
 - Vnitřní seznam v ingredienci tvoří jednu explicitní alternativu. Jeho
@@ -77,8 +85,9 @@ SHA-256 a velikost v bytech. Časy prvního stažení se při použití cache ne
   sdílejí skupinu napříč recepty, ale neslučují se se zdrojovými tagy.
 - Požadavek skupiny na šest kusů je šest kusů celkem z libovolných povolených
   členů, i smíšených; nevytváří se kombinatoricky rozšířené recepty.
-- Výsledek vychází z `result.id`, `result.count` (výchozí 1) a původních
-  `result.components` (výchozí `{}`). Komponenty zůstávají JSON string.
+- Vazba `PRODUCES` vede na předmět podle `result.id` a ukládá počet kusů
+  z `result.count` (výchozí 1). Efekty jednotlivých variant suspicious stew
+  lze dohledat v původních souborech podle ID receptu.
 - `minecraft:iron_ingot` se mapuje na `icons/minecraft_iron_ingot.png`,
   relativně k processed adresáři. Vybere se pouze katalog, `canUse:unknown`
   se vyloučí. `minecraft:air` v katalogu i ikonách zůstává.
@@ -107,7 +116,7 @@ K tomu `icons/` s 1385 PNG 64 × 64. Ze 1370 zdrojových receptů se zpracuje
 `data/reports/minecraft-1.21.4/`:
 
 - `validation_report.json`: skutečné počty, jednotlivé kontroly, chyby,
-  rozdělení vynechaných typů, všech 16 komponentových suspicious stew receptů
+  rozdělení vynechaných typů, všech 16 receptů na suspicious stew
   a seznam průhledných ikon. Importuj pouze při `success: true`.
 - `skipped_recipes.csv`: 438 ostatních receptů, jejich ID, zdrojové cesty,
   přesné typy a důvody vynechání.
@@ -120,8 +129,8 @@ Počty jsou kontrolní očekávání. Při neshodě validátor hlásí chybu, da
 kvůli dosažení těchto počtů neupravuje. Validator používá vlastní rozbalení
 tagů a odvození vstupů ze zdrojů, nespoléhá pouze na transformátor.
 Ověřuje také referenční integritu pod správnými labely, jedinečnost klíčů,
-kladná celá množství, skutečné členství skupin, zpětné čtení CSV/JSON,
-metadata, komponenty (včetně typů JSON skalárů), čtyři konkrétní recepty a skutečný obsah všech PNG.
+kladná celá množství, přesné pozice podle zdrojových vzorů, skutečné členství skupin, zpětné čtení CSV,
+metadata, výstupní předměty a jejich počty, čtyři konkrétní recepty a skutečný obsah všech PNG.
 Rozbalené soubory i vybrané ikony musí odpovídat originálním ZIP bytům.
 
 Samostatné spuštění fází a testů po aktivaci prostředí:
@@ -159,14 +168,12 @@ odhadování chybějících údajů se neprovádějí. Jednotlivá CLI mají vol
 - Pouze `minecraft:crafting_shaped` a `minecraft:crafting_shapeless`;
   speciální/dynamické crafting recepty a všechny ostatní typy se evidují
   jako vynechané. Toto není úplná simulace všech Minecraft výrobních postupů.
-- Graf agreguje vstupy; prostorové rozložení je uchované v `sourceJson`.
-  Chování posunu/zrcadlení a vyhodnocování mřížky přísluší budoucí aplikaci.
+- Backend skládá vzor z pozic na vstupních vazbách a při vyhodnocení povoluje posun a vodorovné zrcadlení.
 - Item tagy se exportují zploštěné, hierarchie zůstává v raw zdrojích.
-- Model zachycuje základní typy předmětů a hlavní výsledky včetně komponent.
+- Model zachycuje základní typy předmětů a hlavní výsledky včetně počtu vyrobených kusů.
   Vrácené nádoby, například kbelíky při výrobě dortu, ani vedlejší výstupy
   nelze z těchto zdrojů spolehlivě kompletně odvodit; nedoplňují se odhadem.
 - Ikony jsou základní vzhledy, nepokrývají všechny komponentové varianty
   stacků. Jediná očekávaná zcela průhledná ikona je air.
-- Neo4j import nebyl proveden ani testován proti běžící databázi; návod
-  obsahuje příkazy založené na oficiální dokumentaci. Backend, frontend,
-  Docker a VPS nejsou součástí této práce.
+- Import sedmi CSV příkazy LOAD CSV byl ověřen na čisté databázi Neo4j Community
+  2026.10.2. Backend z výsledného grafu úspěšně sestavil všech 932 receptů.

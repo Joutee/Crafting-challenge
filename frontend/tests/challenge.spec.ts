@@ -140,7 +140,7 @@ test('edits a draft, shares it, crafts in a new context and keeps Daily progress
     await expect(game.getByRole('heading', { name: 'Custom Crafting Challenge' })).toBeVisible();
     await game.reload();
     const supplies = game.getByRole('group', { name: 'Available ingredients' });
-    const expectedOffers = generated.map((id, index) => index === slot ? replacementId : id);
+    const expectedOffers = generated.map((id, index) => index === slot ? replacementId : id).sort();
     const expectedIcons = expectedOffers.map(id => `/icons/${id.replace(':', '_')}.png`);
     await expect.poll(() => supplies.locator('img').evaluateAll(icons => icons.map(icon => icon.getAttribute('src'))))
       .toEqual(expectedIcons);

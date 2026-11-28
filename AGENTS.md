@@ -43,7 +43,9 @@ Tématem jsou Minecraft recepty a jejich výroba v crafting tabulce.
   s SHA-256 a rozbalená data včetně zdrojových JSON receptů pro testy.
 - `data/processed/minecraft-1.21.4/` — sedm CSV a ikony všech 1385 předmětů.
   Graf obsahuje 932 shaped/shapeless receptů, 173 item tagů a 57 skupin
-  explicitních alternativ. Patterny a komponenty zůstávají v JSON sloupcích.
+  explicitních alternativ. `Recipe` má vlastnosti `id`, `shaped` (boolean) a `minecraftVersion`. Vazby `REQUIRES` mají `quantity`. U receptů s pevným tvarem
+  mají i celočíselné pole `positions` (0–8 po řádcích, vůči levému hornímu
+  rohu ohraničujícího obdélníku). Na vazbě `PRODUCES` je počet vyrobených kusů `quantity`.
 - `data/reports/minecraft-1.21.4/` — validace, 438 vynechaných receptů a návod
   k ručnímu importu. Nasazená databáze vychází z dodaného dumpu.
 
@@ -66,7 +68,8 @@ popis aktuálního stavu v tomto dokumentu pravdivý.
 
 ## Výzvy a hosting
 
-- Graf používá `Challenge` s vazbami `OFFERS` na uzly `Item`. První GET
+- Graf používá `Challenge` s vazbami `OFFERS` bez vlastností na uzly `Item`.
+  Backend řadí předměty uložené výzvy podle `Item.id`. První GET
   pro nový den UTC uloží výzvu `daily-YYYY-MM-DD` pomocí stejného generátoru
   jako editor. Vlastní výzvy zůstávají dostupné podle sdílecího kódu.
 - Backend povolí vytvoření 10 vlastních výzev z jedné IP za kalendářní den UTC.

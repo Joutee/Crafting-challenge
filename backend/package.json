@@ -11,6 +11,7 @@
     "test:quota": "node --import tsx --test tests/creation-quota.integration.test.ts",
     "test:daily": "node --import tsx --test --test-timeout=30000 tests/daily.integration.test.ts",
     "daily:check": "node dist/check-daily.js",
+    "migrate:positions": "node dist/migrate-positions.js",
     "validate": "node dist/validate.js"
   },
   "dependencies": {

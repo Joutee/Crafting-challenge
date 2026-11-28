@@ -1395,14 +1395,14 @@
     "data/processed/minecraft-1.21.4/icons/minecraft_zombie_spawn_egg.png": "1f691a22a6ba87728e4960ee5070908c934816f29fc614b00d225e8648905912",
     "data/processed/minecraft-1.21.4/icons/minecraft_zombie_villager_spawn_egg.png": "c5daf63d4b1a6a656c8fc74a76bf5e7a44d1434eb8af50a1179ca2145c43a830",
     "data/processed/minecraft-1.21.4/icons/minecraft_zombified_piglin_spawn_egg.png": "159c354e77d387ab6a904ea196e08bad0b87578d3ea91e084f9acb41e8256b52",
-    "data/processed/minecraft-1.21.4/ingredient_groups.csv": "b0a33b8518b1849fa7d789d5b6844db75f9dbaa7c51172b6f762b2ad7e25046b",
+    "data/processed/minecraft-1.21.4/ingredient_groups.csv": "0c56cba5e4947b93c5f829a8dcd1cecbe8fb23833e40898a4b74d2a712a4984f",
     "data/processed/minecraft-1.21.4/items.csv": "2083fa02e817fb955cd8af4e3a1f294bb1389dda07bb1f990a52076bb5c0df25",
-    "data/processed/minecraft-1.21.4/recipe_group_inputs.csv": "97b331a8fbef66e2c19d6cc54313a370d642f4cb0215a8651713002930dc2ea0",
-    "data/processed/minecraft-1.21.4/recipe_item_inputs.csv": "9de64fb270b74b2f60eef625a5b2d5541abed246b8ee04553ab126dc62e58dad",
-    "data/processed/minecraft-1.21.4/recipe_outputs.csv": "fb62ffa7687a8c71e9885ac79f82b3757973f5a7e536d36c50c7c7ba140ee81d",
-    "data/processed/minecraft-1.21.4/recipes.csv": "a77be1e268ada559ef687ffef94109da65439313a6aa2db56047fb4d132fe470",
+    "data/processed/minecraft-1.21.4/recipe_group_inputs.csv": "3286dd1254ddd2b7eae7dba5eda9275087bd400a6dc50cd72602d8ca153ca5d3",
+    "data/processed/minecraft-1.21.4/recipe_item_inputs.csv": "468aa226e3aa5af72663e317ad1a0d940493be06793dcffb843f13cb92206549",
+    "data/processed/minecraft-1.21.4/recipe_outputs.csv": "5aa1a9252e682b8ca6321544bb098000826af55aeca5dcb3a17f418258445b54",
+    "data/processed/minecraft-1.21.4/recipes.csv": "ad8a541a23ba1b7ea7750fdb37eae8198a69d257d2cc624eda9bbe226d86e3d8",
     "data/raw/minecraft-1.21.4/sources_manifest.json": "f42c3ed7edf33707d3cf89b5f62aade8da9d04bc663df4ac132bd2704abd720a",
-    "data/reports/minecraft-1.21.4/import_guide.md": "7f2af95ac4661f3ac885a56a28ef3d90dda5f6b58215c5a6d7963db263541415",
+    "data/reports/minecraft-1.21.4/import_guide.md": "c473f18abf94312f1e65b7c4c703485d9b2146127ab4bc278903e88881d67df7",
     "data/reports/minecraft-1.21.4/skipped_recipes.csv": "3bbe169a6696473c5f419a6b6e20d639c68305fd2ee4cb4b7e8ad1248fca44b4"
   }
 }

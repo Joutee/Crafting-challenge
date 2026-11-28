@@ -1,6 +1,6 @@
 """Transform vanilla 1.21.4 sources into ordinary deterministic graph CSVs."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import hashlib
 from pathlib import Path
 import shutil
@@ -86,6 +86,7 @@ class RecipeTransformer:
 
     def _parse(self, recipe):
         inputs = Counter()
+        positions = defaultdict(list)
         if recipe.get("type") == "minecraft:crafting_shaped":
             pattern, key = recipe.get("pattern"), recipe.get("key")
             if (not isinstance(pattern, list) or not 1 <= len(pattern) <= 3
@@ -94,11 +95,18 @@ class RecipeTransformer:
                 raise ValueError("pattern must be a rectangular 1..3 by 1..3 array of strings")
             if not isinstance(key, dict) or any(len(symbol) != 1 or symbol == " " for symbol in key):
                 raise ValueError("key must map single non-space symbols to ingredients")
-            occurrences = Counter(symbol for row in pattern for symbol in row if symbol != " ")
-            if not occurrences or set(occurrences) != set(key):
-                raise ValueError(f"pattern/key mismatch: symbols={sorted(occurrences)}, key={sorted(key)}")
-            for symbol, quantity in occurrences.items():
-                inputs[self.ingredient(key[symbol])] += quantity
+            cells = [(y, x, symbol) for y, row in enumerate(pattern)
+                     for x, symbol in enumerate(row) if symbol != " "]
+            symbols = {symbol for _, _, symbol in cells}
+            if not cells or symbols != set(key):
+                raise ValueError(f"pattern/key mismatch: symbols={sorted(symbols)}, key={sorted(key)}")
+            top = min(y for y, _, _ in cells)
+            left = min(x for _, x, _ in cells)
+            targets = {symbol: self.ingredient(value) for symbol, value in key.items()}
+            for y, x, symbol in cells:
+                target = targets[symbol]
+                positions[target].append((y - top) * 3 + x - left)
+                inputs[target] += 1
         elif recipe.get("type") == "minecraft:crafting_shapeless":
             ingredients = recipe.get("ingredients")
             if not isinstance(ingredients, list) or not 1 <= len(ingredients) <= 9:
@@ -109,19 +117,12 @@ class RecipeTransformer:
             raise ValueError(f"Unsupported recipe type: {recipe.get('type')!r}")
         result = recipe.get("result")
         if not isinstance(result, dict):
-            raise ValueError("result must be an object with id and optional count/components")
+            raise ValueError("result must be an object with id and optional count")
         output = item_id(result.get("id"))
         if output not in self.items:
             raise ValueError(f"Unknown output item: {output}")
         quantity = positive_integer(result.get("count", 1), "result.count")
-        components = result.get("components", {})
-        if not isinstance(components, dict):
-            raise ValueError("result.components must be a JSON object")
-        compact_json(components)
-        for field in ("category", "group"):
-            if field in recipe and not isinstance(recipe[field], str):
-                raise ValueError(f"{field} must be a string")
-        return inputs, (output, quantity, components)
+        return inputs, positions, (output, quantity)
 
 
 def catalog_items(raw):
@@ -166,24 +167,23 @@ def transform(root=ROOT):
                                                "reason": "Unsupported recipe type; only crafting_shaped and crafting_shapeless are in scope"})
             continue
         try:
-            inputs, (output, quantity, components) = transformer.parse(identifier, recipe)
+            inputs, positions, (output, quantity) = transformer.parse(identifier, recipe)
         except ValueError as error:
             raise ValueError(f"{source_path}: {error}") from error
-        rows["recipes.csv"].append({"id": identifier, "type": recipe["type"],
-                                    "category": recipe.get("category", ""), "recipeGroup": recipe.get("group", ""),
-                                    "minecraftVersion": VERSION, "sourcePath": source_path,
-                                    "sourceJson": compact_json(recipe)})
+        shaped = recipe["type"] == "minecraft:crafting_shaped"
+        rows["recipes.csv"].append({"id": identifier, "shaped": "true" if shaped else "false",
+                                    "minecraftVersion": VERSION})
         for (kind, target), required in inputs.items():
             name = "recipe_item_inputs.csv" if kind == "item" else "recipe_group_inputs.csv"
             field = "itemId" if kind == "item" else "groupId"
-            rows[name].append({"recipeId": identifier, field: target, "quantity": required})
+            slots = positions.get((kind, target), ())
+            rows[name].append({"recipeId": identifier, field: target, "quantity": required,
+                               "positions": ";".join(map(str, slots))})
         rows["recipe_outputs.csv"].append({"recipeId": identifier, "itemId": output,
-                                           "quantity": quantity, "componentsJson": compact_json(components)})
+                                           "quantity": quantity})
     for kind, groups in (("tag", tags), ("alternatives", transformer.alternatives)):
         for identifier, members in groups.items():
-            rows["ingredient_groups.csv"].append({"id": identifier, "kind": kind,
-                                                  "sourceTag": identifier if kind == "tag" else "",
-                                                  "memberCount": len(members)})
+            rows["ingredient_groups.csv"].append({"id": identifier, "kind": kind})
             rows["group_members.csv"].extend({"groupId": identifier, "itemId": member} for member in members)
     manifest = load_json(raw / "icon_ids.json")
     if not isinstance(manifest, list) or any(not isinstance(value, str) for value in manifest):

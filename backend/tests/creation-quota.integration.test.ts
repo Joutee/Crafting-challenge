@@ -96,7 +96,7 @@ test('ten successful custom challenges per IP persist across instances until mid
   assert.equal(Number(stillBlocked.headers['retry-after']), 91);
   const read = await restarted.inject({ url: `${path}/${ids[0]}`, remoteAddress: client });
   assert.equal(read.statusCode, 200, read.body);
-  assert.deepEqual(read.json().items.map((item: { id: string }) => item.id), discs);
+  assert.deepEqual(read.json().items.map((item: { id: string }) => item.id), discs.toSorted());
   const checked = await restarted.inject({ method: 'POST', url: '/api/crafting/check', remoteAddress: client,
     payload: { challengeId: ids[0], grid: Array(9).fill(null) } });
   assert.equal(checked.statusCode, 200, checked.body);

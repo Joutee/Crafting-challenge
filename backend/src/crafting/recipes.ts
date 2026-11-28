@@ -1,16 +1,12 @@
-import { createHash } from 'node:crypto';
-
 export type Item = { id: string; name: string; iconPath: string };
 export type CraftResult = Item & { count: number };
 export type Grid = (string | null)[];
-type Ingredient = string | string[];
 type Accepts = ReadonlySet<string>;
-type Requirement = { id: string; quantity: number; members: string[] };
+type Requirement = { id: string; quantity: number; positions?: number[] | null; members: string[] };
 
 export type GraphRecipe = {
   id: string;
-  type: string;
-  sourceJson: string;
+  shaped: boolean;
   requirements: Requirement[];
   result: CraftResult;
 };
@@ -18,23 +14,6 @@ export type GraphRecipe = {
 type Shaped = { pattern: (Accepts | null)[][] };
 type Shapeless = { ingredients: Accepts[] };
 export type Recipe = { id: string; size: number; result: CraftResult } & (Shaped | Shapeless);
-
-function namespaced(id: string): string {
-  return id.includes(':') ? id : `minecraft:${id}`;
-}
-
-function requirementId(ingredient: Ingredient, tags: ReadonlyMap<string, string[]>): string {
-  if (typeof ingredient === 'string') return namespaced(ingredient.replace(/^#/, ''));
-  // Match the canonical group ID used in the graph import.
-  const members = new Set(ingredient.flatMap(id => {
-    if (!id.startsWith('#')) return [namespaced(id)];
-    const tag = tags.get(namespaced(id.slice(1)));
-    if (!tag?.length) throw new Error(`Missing group for ${id}`);
-    return tag;
-  }));
-  const hash = createHash('sha256').update(JSON.stringify([...members].sort())).digest('hex');
-  return `generated:alternatives_${hash}`;
-}
 
 // Vanilla matches the bounding rectangle of occupied slots.
 function occupiedBounds<T>(rows: (T | null)[][]): (T | null)[][] {
@@ -46,42 +25,47 @@ function occupiedBounds<T>(rows: (T | null)[][]): (T | null)[][] {
     row.slice(occupiedColumns.indexOf(true), occupiedColumns.lastIndexOf(true) + 1));
 }
 
-export function compileRecipe(graph: GraphRecipe, tags: ReadonlyMap<string, string[]>): Recipe {
-  const { id, result } = graph;
-  const source = JSON.parse(graph.sourceJson);
-  if (source.type !== graph.type || namespaced(source.result.id) !== result.id ||
-      (source.result.count ?? 1) !== result.count) {
-    throw new Error(`Recipe output or type differs from graph: ${id}`);
+export function compileRecipe({ id, shaped, requirements, result }: GraphRecipe): Recipe {
+  if (typeof shaped !== 'boolean') {
+    throw new Error(`Expected a boolean shaped flag for ${id}`);
+  }
+  if (!result.id || !Number.isSafeInteger(result.count) || result.count < 1) {
+    throw new Error(`Invalid recipe output for ${id}`);
   }
 
-  const remaining = new Map(graph.requirements.map(row => [row.id, row.quantity]));
-  const members = new Map(graph.requirements.map(row => [row.id, new Set(row.members)]));
-  let size = 0;
-  function resolve(ingredient: Ingredient): Accepts {
-    const target = requirementId(ingredient, tags);
-    const left = remaining.get(target) ?? 0;
-    const accepted = members.get(target);
-    if (!left || !accepted?.size) throw new Error(`Missing graph requirement ${target} for ${id}`);
-    remaining.set(target, left - 1);
-    size++;
-    return accepted;
+  const size = requirements.reduce((sum, need) => sum + need.quantity, 0);
+  if (!Number.isInteger(size) || size < 1 || size > 9) {
+    throw new Error(`Invalid total ingredient quantity for ${id}`);
+  }
+  const ingredients: Accepts[] = [];
+  const slots: (Accepts | null)[] = Array(9).fill(null);
+  for (const need of requirements) {
+    if (!Number.isInteger(need.quantity) || need.quantity < 1 || need.quantity > 9 || !need.members.length) {
+      throw new Error(`Invalid requirement ${need.id} for ${id}`);
+    }
+    const accepted = new Set(need.members);
+    if (!shaped) {
+      if (need.positions != null) throw new Error(`Unexpected positions on shapeless recipe ${id}`);
+      for (let i = 0; i < need.quantity; i++) ingredients.push(accepted);
+      continue;
+    }
+    if (!Array.isArray(need.positions) || need.positions.length !== need.quantity) {
+      throw new Error(`Invalid position count for ${need.id} in ${id}`);
+    }
+    for (const position of need.positions) {
+      if (!Number.isInteger(position) || position < 0 || position > 8 || slots[position] !== null) {
+        throw new Error(`Invalid or overlapping position ${position} in ${id}`);
+      }
+      slots[position] = accepted;
+    }
   }
 
-  let layout: Shaped | Shapeless;
-  if (graph.type === 'minecraft:crafting_shaped') {
-    const rows = (source.pattern as string[]).map(row => [...row].map(char =>
-      char === ' ' ? null : resolve(source.key[char])));
-    layout = { pattern: occupiedBounds(rows) };
-  } else if (graph.type === 'minecraft:crafting_shapeless') {
-    layout = { ingredients: (source.ingredients as Ingredient[]).map(resolve) };
-  } else {
-    throw new Error(`Unsupported recipe type: ${graph.type}`);
+  if (!shaped) return { id, result, size, ingredients };
+  const rows = [slots.slice(0, 3), slots.slice(3, 6), slots.slice(6)];
+  if (!rows[0].some(slot => slot !== null) || !rows.some(row => row[0] !== null)) {
+    throw new Error(`Positions must start at the top and left bounds in ${id}`);
   }
-
-  if (size < 1 || size > 9 || [...remaining.values()].some(quantity => quantity !== 0)) {
-    throw new Error(`Recipe quantities differ from graph: ${id}`);
-  }
-  return { id, result, size, ...layout };
+  return { id, result, size, pattern: occupiedBounds(rows) };
 }
 
 export function recipeIngredients(recipe: Recipe): readonly Accepts[] {

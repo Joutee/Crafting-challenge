@@ -46,7 +46,7 @@ test('preview and creation reject duplicates and missing items', async () => {
   }
 });
 
-test('custom challenges store ordered offers, use unique codes and enforce allowed items', async () => {
+test('custom challenges list offers by item ID, use unique codes and enforce allowed items', async () => {
   const codes = new Set<string>();
   for (const offered of [items, items.slice().reverse()]) {
     const response = await post('challenges', { items: offered });
@@ -60,7 +60,7 @@ test('custom challenges store ordered offers, use unique codes and enforce allow
     assert.equal(loaded.status, 200);
     const saved = await loaded.json();
     assert.equal(saved.type, 'custom');
-    assert.deepEqual(saved.items.map((item: { id: string }) => item.id), offered);
+    assert.deepEqual(saved.items.map((item: { id: string }) => item.id), offered.toSorted());
     assert.ok(saved.totalResults > 0);
     const grid = [id('charcoal'), null, null, id('stick'), null, null, null, null, null];
     const craft = await post('crafting/check', { challengeId: created.id, grid });

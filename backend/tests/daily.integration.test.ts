@@ -58,14 +58,13 @@ test('two instances atomically agree on the first Daily, persist it and roll ove
   const ids = daily.items.map(item => item.id);
   assert.equal(ids.length, 7);
   assert.equal(new Set(ids).size, 7);
-  const offers = ids.map((id, slot) => ({ id, slot }));
-  assert.deepEqual(daily.items.map(({ id, slot }) => ({ id, slot })), offers);
+  assert.deepEqual(ids, ids.toSorted());
   const { records } = await driver.executeQuery(`
     MATCH (c:Challenge {type: 'daily', date: date($date)})
-    MATCH (c)-[offer:OFFERS]->(item:Item)
-    RETURN c.id AS challengeId, item.id AS id, offer.slot AS slot ORDER BY slot
+    MATCH (c)-[:OFFERS]->(item:Item)
+    RETURN c.id AS challengeId, item.id AS id ORDER BY id
   `, { date: firstDate }, database);
-  assert.deepEqual(records.map(record => record.toObject()), offers.map(offer => ({ challengeId: firstId, ...offer })));
+  assert.deepEqual(records.map(record => record.toObject()), ids.map(id => ({ challengeId: firstId, id })));
   await assert.rejects(driver.executeQuery('CREATE (:Challenge {id: $id})', { id: firstId }),
     { code: 'Neo.ClientError.Schema.ConstraintValidationFailed' });
 

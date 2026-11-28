@@ -24,25 +24,26 @@ class TransformationTests(unittest.TestCase):
         self.tags = {"minecraft:wood": {"minecraft:oak"}}
         self.transformer = RecipeTransformer(self.items, self.tags)
 
-    def test_shaped_counts_positions_and_preserves_pattern(self):
-        recipe = {"type": "minecraft:crafting_shaped", "pattern": ["##", " #"],
-                  "key": {"#": "#minecraft:wood"},
+    def test_shaped_positions_trim_outer_padding_and_merge_equivalent_symbols(self):
+        recipe = {"type": "minecraft:crafting_shaped", "pattern": ["   ", " AB", "  #"],
+                  "key": {"A": "#minecraft:wood", "#": "#minecraft:wood", "B": "minecraft:oak"},
                   "result": {"id": "minecraft:torch", "count": 4}}
-        inputs, output = self.transformer.parse("minecraft:test", recipe)
-        self.assertEqual(inputs, {("group", "minecraft:wood"): 3})
-        self.assertEqual(output, ("minecraft:torch", 4, {}))
-        self.assertEqual(recipe["pattern"], ["##", " #"])
+        inputs, positions, output = self.transformer.parse("minecraft:test", recipe)
+        self.assertEqual(inputs, {("group", "minecraft:wood"): 2, ("item", "minecraft:oak"): 1})
+        self.assertEqual(positions, {("group", "minecraft:wood"): [0, 4], ("item", "minecraft:oak"): [1]})
+        self.assertEqual(output, ("minecraft:torch", 4))
 
     def test_shapeless_repeated_items_and_inner_alternatives(self):
         recipe = {"type": "minecraft:crafting_shapeless",
                   "ingredients": ["minecraft:oak", "minecraft:oak",
                                   ["minecraft:coal", "minecraft:charcoal", "minecraft:coal"]],
                   "result": {"id": "minecraft:torch", "components": {"effect": "minecraft:luck"}}}
-        inputs, output = self.transformer.parse("minecraft:test", recipe)
+        inputs, positions, output = self.transformer.parse("minecraft:test", recipe)
         digest = hashlib.sha256(b'["minecraft:charcoal","minecraft:coal"]').hexdigest()
         group = "generated:alternatives_" + digest
         self.assertEqual(inputs, {("item", "minecraft:oak"): 2, ("group", group): 1})
-        self.assertEqual(output, ("minecraft:torch", 1, {"effect": "minecraft:luck"}))
+        self.assertEqual(positions, {})
+        self.assertEqual(output, ("minecraft:torch", 1))
         self.assertEqual(self.transformer.alternatives[group], {"minecraft:coal", "minecraft:charcoal"})
 
     def test_alternative_tags_expand_but_do_not_merge_with_tags(self):
@@ -71,8 +72,7 @@ class TransformationTests(unittest.TestCase):
                    {"pattern": ["X", "XX"]}, {"key": {"X": {"item": "minecraft:oak"}}},
                    {"key": {"X": []}}, {"key": {"X": "minecraft:missing"}},
                    {"result": {"id": "minecraft:torch", "count": 0}},
-                   {"result": {"id": "minecraft:torch", "count": True}},
-                   {"result": {"id": "minecraft:torch", "components": []}}]
+                   {"result": {"id": "minecraft:torch", "count": True}}]
         for patch in patches:
             with self.subTest(patch=patch), self.assertRaises(ValueError):
                 self.transformer.parse("minecraft:broken", base | patch)
@@ -177,43 +177,28 @@ class RealDataValidationTests(unittest.TestCase):
             shutil.copyfile(real_reports / "skipped_recipes.csv", reports / "skipped_recipes.csv")
             yield root, processed, reports
 
-    def test_json_scalar_types_must_equal_original(self):
+    def test_stew_recipes_each_produce_the_same_base_item(self):
         import csv
 
-        for filename, field in (("recipes.csv", "sourceJson"), ("recipe_outputs.csv", "componentsJson")):
-            with self.subTest(filename=filename), self.isolated_dataset() as (root, processed, reports):
-                target = processed / filename
-                with target.open(newline="", encoding="utf-8") as handle:
-                    reader = csv.DictReader(handle)
-                    rows, headers = list(reader), reader.fieldnames
-                if field == "sourceJson":
-                    row = next(row for row in rows if row["id"] == "minecraft:acacia_boat")
-                    data = json.loads(row[field])
-                    self.assertIs(type(data["result"]["count"]), int)
-                    data["result"]["count"] = True
-                else:
-                    row = next(row for row in rows if row["itemId"] == "minecraft:suspicious_stew")
-                    data = json.loads(row[field])
-                    effect = data["minecraft:suspicious_stew_effects"][0]
-                    self.assertIs(type(effect["duration"]), int)
-                    effect["duration"] = float(effect["duration"])
-                row[field] = json.dumps(data)
-                with target.open("w", newline="", encoding="utf-8") as handle:
-                    writer = csv.DictWriter(handle, fieldnames=headers)
-                    writer.writeheader()
-                    writer.writerows(rows)
-                with contextlib.redirect_stdout(io.StringIO()):
-                    report = validate(root)
-                self.assertFalse(report["success"], "JSON scalar type changed without detection")
+        with (paths()[1] / "recipe_outputs.csv").open(newline="", encoding="utf-8") as handle:
+            reader = csv.DictReader(handle)
+            self.assertEqual(reader.fieldnames, ["recipeId", "itemId", "quantity"])
+            stew = [row for row in reader if row["itemId"] == "minecraft:suspicious_stew"]
+        self.assertEqual(len({row["recipeId"] for row in stew}), 16)
+        self.assertEqual({row["quantity"] for row in stew}, {"1"})
 
     def test_csv_corruptions_make_validation_cli_fail(self):
         import csv
 
         # Each mutation retains the production CSV schema and tests an actual invariant.
-        cases = [("recipe_item_inputs.csv", "quantity", "0"),
+        cases = [("group_members.csv", "itemId", "minecraft:air"),
+                 ("recipe_item_inputs.csv", "quantity", "0"),
                  ("recipe_item_inputs.csv", "itemId", "minecraft:nonexistent"),
-                 ("recipe_outputs.csv", "componentsJson", '{"lostOriginalComponents":true}'),
-                 ("recipes.csv", "sourceJson", "invalid JSON")]
+                 ("recipes.csv", "shaped", "false"),
+                 ("recipes.csv", "shaped", "True"),
+                 ("recipe_outputs.csv", "quantity", "99"),
+                 ("recipe_outputs.csv", "itemId", "minecraft:air"),
+                 ("recipe_item_inputs.csv", "positions", "0;1;2;3;4")]
         for filename, field, value in cases:
             with self.subTest(filename=filename, field=field), self.isolated_dataset() as (root, processed, reports):
                 target = processed / filename

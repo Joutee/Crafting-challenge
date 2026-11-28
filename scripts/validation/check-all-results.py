@@ -7,7 +7,9 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 api = os.environ.get("MVP_API_URL", "http://127.0.0.1:18353").rstrip("/")
-data = Path(__file__).resolve().parents[2] / "data/processed/minecraft-1.21.4"
+data_root = Path(__file__).resolve().parents[2] / "data"
+data = data_root / "processed/minecraft-1.21.4"
+source_root = data_root / "raw/minecraft-1.21.4/mcmeta/mcmeta-1.21.4-data-json"
 
 def request(path, payload=None):
     body = json.dumps(payload).encode() if payload is not None else None
@@ -32,7 +34,11 @@ def choices(ingredient):
 outputs = set()
 with (data / 'recipes.csv').open() as file:
     for row in csv.DictReader(file):
-        source = json.loads(row['sourceJson'])
+        # Use the vanilla source as an independent reference for the imported graph.
+        namespace, recipe_name = row['id'].split(':', 1)
+        source_file = source_root / 'data' / namespace / 'recipe' / (recipe_name + '.json')
+        with source_file.open(encoding="utf-8") as original:
+            source = json.load(original)
         if source['type'] == 'minecraft:crafting_shaped':
             grid = [None] * 9
             for y, line in enumerate(source['pattern']):

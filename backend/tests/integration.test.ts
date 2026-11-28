@@ -34,7 +34,7 @@ test('health API verifies Neo4j and supports the local frontend origin', async (
   assert.deepEqual(await response.json(), { status: 'ok', neo4j: 'ok' });
 });
 
-test('daily API returns seven ordered offers and unique results for the current UTC date', async () => {
+test('daily API returns seven offers sorted by item ID and unique results for the current UTC date', async () => {
   const date = new Date().toISOString().slice(0, 10);
   const response = await fetch(`${api}/api/challenges/daily`);
   assert.equal(response.status, 200);
@@ -43,14 +43,17 @@ test('daily API returns seven ordered offers and unique results for the current 
   assert.equal(daily.id, `daily-${date}`);
   assert.equal(daily.title, 'Daily Crafting Challenge');
   assert.equal(daily.date, date);
-  assert.equal(new Set(daily.items.map((item: { id: string }) => item.id)).size, 7);
-  assert.deepEqual(daily.items.map((item: { slot: number }) => item.slot), [0, 1, 2, 3, 4, 5, 6]);
+  const ids = daily.items.map((item: { id: string }) => item.id);
+  assert.equal(ids.length, 7);
+  assert.equal(new Set(ids).size, 7);
+  assert.deepEqual(ids, ids.toSorted());
   assert.equal(daily.maxDiscoverable, daily.totalResults);
   const hintIds = daily.hints.map((hint: { id: string }) => hint.id);
   assert.equal(hintIds.length, daily.totalResults);
   assert.equal(new Set(hintIds).size, daily.totalResults);
   for (const hint of daily.hints) assert.equal(hint.iconPath, `/icons/${hint.id.replace(':', '_')}.png`);
   for (const item of daily.items) {
+    assert.equal(Object.hasOwn(item, 'slot'), false);
     assert.ok(item.name.length > 0);
     assert.equal(item.iconPath, `/icons/${item.id.replace(':', '_')}.png`);
   }
